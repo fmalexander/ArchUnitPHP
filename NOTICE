@@ -1,0 +1,10 @@
+ArchUnitPhp
+Copyright 2026 and onwards the ArchUnitPhp authors
+
+This product is a PHP port of ArchUnit (https://github.com/TNG/ArchUnit),
+which is licensed under the Apache License, Version 2.0:
+
+    ArchUnit
+    Copyright 2016 and onwards Peter Gafert <peter.gafert@archunit.org>
+    Includes software developed at TNG Technology Consulting GmbH
+    (https://www.tngtech.com/).
