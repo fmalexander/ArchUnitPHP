@@ -43,6 +43,11 @@ abstract class PhpClassLike implements
 
     private bool $membersBound = false;
 
+    /** @var list<\ArchUnitPhp\Core\Importer\Internal\Raw\RawAccessRecord> */
+    private array $rawAccessRecords = [];
+
+    private bool $rawAccessRecordsBound = false;
+
     /**
      * @param list<PhpModifier> $modifiers
      * @param list<PhpAttribute> $attributes
@@ -362,6 +367,35 @@ abstract class PhpClassLike implements
     protected function isAssignableFromInSubtypeTree(string $fqcn): bool
     {
         return false;
+    }
+
+    /**
+     * Raw access records produced by `ReferenceExtractingVisitor` during the
+     * importer's second pass. Phase A Session 2 only populates them; Session 3's
+     * `ClassGraphCreator` reads them and produces typed `PhpAccess` instances
+     * for `getAccessesFromSelf()`.
+     *
+     * @internal
+     * @return list<\ArchUnitPhp\Core\Importer\Internal\Raw\RawAccessRecord>
+     */
+    final public function _getRawAccessRecords(): array
+    {
+        return $this->rawAccessRecords;
+    }
+
+    /**
+     * Bind raw access records to this class-like. May be called at most once.
+     *
+     * @internal
+     * @param list<\ArchUnitPhp\Core\Importer\Internal\Raw\RawAccessRecord> $records
+     */
+    final public function _bindRawAccessRecords(array $records): void
+    {
+        if ($this->rawAccessRecordsBound) {
+            throw new \LogicException(sprintf('Raw access records already bound for %s.', $this->fqcn));
+        }
+        $this->rawAccessRecords = $records;
+        $this->rawAccessRecordsBound = true;
     }
 
     /**

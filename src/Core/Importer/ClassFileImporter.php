@@ -11,6 +11,7 @@ use ArchUnitPhp\Core\Domain\PhpClassLike;
 use ArchUnitPhp\Core\Domain\PhpInterface;
 use ArchUnitPhp\Core\Domain\PhpTrait;
 use ArchUnitPhp\Core\Importer\ImportOption\FromComposerAutoload;
+use ArchUnitPhp\Core\Importer\Internal\ClassFileParser;
 use ArchUnitPhp\Core\Importer\Internal\ClassLikeConverter;
 use ArchUnitPhp\Core\Importer\Internal\ReflectionAdapter;
 use Roave\BetterReflection\Reflection\ReflectionClass;
@@ -125,7 +126,47 @@ final class ClassFileImporter
             $built[$fqcn] = ClassLikeConverter::build($reflection, $superclass, $interfaces, $traits);
         }
 
+        $this->bindRawAccessRecords($locations, $built);
+
         return new PhpClasses(array_values($built));
+    }
+
+    /**
+     * Second pass: parse each location with nikic/php-parser, run
+     * `ReferenceExtractingVisitor`, and bind the raw access records onto each
+     * `PhpClassLike`.  Files that produce records for FQCNs not in the imported
+     * set (e.g., because the class was filtered out) are silently dropped.
+     *
+     * Phase A Sessions 1–2: records are stored but not yet translated into
+     * typed `PhpAccess` instances. Session 3's `ClassGraphCreator` consumes
+     * `_getRawAccessRecords()` and populates the access edges.
+     *
+     * @param list<Location> $locations
+     * @param array<string, PhpClassLike> $built
+     */
+    private function bindRawAccessRecords(array $locations, array $built): void
+    {
+        $parser = new ClassFileParser();
+        $ignoresDocblockTypes = $this->options->ignoresDocblockTypes();
+
+        /** @var array<string, list<\ArchUnitPhp\Core\Importer\Internal\Raw\RawAccessRecord>> $byFqcn */
+        $byFqcn = [];
+        foreach ($locations as $location) {
+            if ($location->absolutePath === '') {
+                continue;
+            }
+            foreach ($parser->parse($location->absolutePath, $ignoresDocblockTypes) as $rawClassFile) {
+                $fqcn = ltrim($rawClassFile->classFqcn, '\\');
+                if (!isset($built[$fqcn])) {
+                    continue;
+                }
+                $byFqcn[$fqcn] = array_merge($byFqcn[$fqcn] ?? [], $rawClassFile->accessRecords);
+            }
+        }
+
+        foreach ($built as $fqcn => $classLike) {
+            $classLike->_bindRawAccessRecords($byFqcn[$fqcn] ?? []);
+        }
     }
 
     /**
