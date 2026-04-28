@@ -24,7 +24,27 @@ At the start of every session:
 ## Phase status
 
 - **Phase 0 — repo scaffolding:** ✅ done.
-- **Phase A — domain model + importer:** ⬜ not started.
+- **Phase A — domain model + importer:** 🟡 in progress (Session 1 of 3 ✅ done; Session 2 not started).
+  - **Session 1 delivered (this commit):**
+    - `Base/`: `DescribedPredicate`, `DescribedFunction`, `ChainableFunction`, `HasDescription`, `DescribedIterable`, `ArchUnitException`, `InvalidSyntaxUsageException`, plus internal predicate impls (Always{True,False}, EqualTo, LessThan{,OrEqualTo}, GreaterThan{,OrEqualTo}, And, Or, Not, As, OnResultOf, Describe) and function impls (ComposedAfter, ComposedThen, DescribedFunctionFromCallable). Java `empty/anyElementThat/allElements` deferred to Phase B (would have needed covariance the PHP type system doesn't model).
+    - `Core/Domain/Properties/`: 13 mixin interfaces. Predicate/function nested factories (`HasName.Predicates.name(...)` etc.) deferred to Phase B with the DSL.
+    - `Core/Domain/`: value objects + enums (`SourceCodeLocation`, `Source`, `PhpNamespace`, `PhpModifier`, `PhpVisibility`, `PhpClassKind`, `PhpAttribute`, `PhpHook`, `PhpHookKind`); type tree (`PhpType` interface + `PhpClassType`, `PhpUnionType`, `PhpIntersectionType`, `PhpNullableType`, `PhpPrimitiveType`, `PhpSelfType`); class hierarchy (`PhpClassLike` abstract + `PhpClass`, `PhpInterface`, `PhpTrait`, `PhpEnum`); member hierarchy (`PhpMember` abstract + `PhpMethod`, `PhpProperty`, `PhpConstant`, `PhpEnumCase`, `PhpParameter`); `PhpClasses` collection.
+    - Stubs for Session 3: `Dependency` (value type), `Access\PhpAccess` (abstract). `PhpClassLike::getAccessesFromSelf/ToSelf/getDirectDependenciesFromSelf/ToSelf` return `[]` until Session 3 wires them.
+    - `Core/Importer/` first pass: `ClassFileImporter`, `ImportOption` interface + 6 built-ins (`DoNotIncludeTests`, `DoNotIncludeVendor`, `OnlyIncludePath`, `ExcludeMatchingPath`, `IgnoreDocblockTypes`, `FromComposerAutoload`), `Location`, `Locations`, `ImportOptions`. Internal: `ReflectionAdapter` (better-reflection wrapper), `TypeConverter`, `AttributeConverter`, `ClassLikeConverter`, `ComposerAutoloadResolver`. End-to-end integration test in `tests/Integration/ClassFileImporterIntegrationTest.php` parses `tests/Fixtures/importer/sample/` and asserts class kinds, members, types, attributes, modifiers, and inheritance.
+    - 133 PHPUnit tests, 358 assertions. PHPStan max clean (needs `--memory-limit=512M`). Psalm level 1 clean.
+    - **Round-2 fixes after the per-session subagent review** (still Session 1, before Session 2 starts):
+      - 🔴 fixed: `preg_match()` validation — new `Internal/RegexValidator` validates patterns at construction (`InvalidArgumentException` for malformed/empty) and throws on runtime exec-failure (`RuntimeException`). All 4 path-filter `ImportOption`s use it. Tests in `tests/Unit/Core/Importer/ImportOption/RegexValidationTest.php`.
+      - 🟡 added (Phase B prep): `PhpClassLike::isAssignableTo($fqcn)` / `isAssignableFrom($fqcn)` — the latter walks bound subclass/implementor/user graphs, so it returns true-only-for-self until Session 3 wires reverse refs.
+      - 🟡 added: hierarchy traversals — `PhpClass::getAllSuperclasses()` / `getAllImplementedInterfaces()`, `PhpInterface::getAllExtendedInterfaces()`, `PhpEnum::getAllImplementedInterfaces()`. Cycle-safe + diamond-dedup-tested.
+      - 🟡 added: external-FQCN side-channels — `getSuperclassName()` / `getInterfaceNames()` / `getTraitNames()` / `getExtendedInterfaceNames()` / `getUsedTraitNames()` / `getImplementedInterfaceNames()`. Preserve raw FQCNs even when targets are outside the imported set (`\Throwable`, `\Stringable`, vendor base classes). Constructors normalize leading-`\`.
+      - 🟡 added: `PhpMember::getAllInvolvedRawTypes()` — collapsed FQCN list across signature types per member kind (method = params + return + throws; property = type; constant = type).
+      - documented: nesting hierarchy is an intentional Java drop (PHP only has anonymous classes — `isAnonymous()` covers them).
+      - All three subagent reviews (domain coverage / code review / test parity) re-run after the fixes; all clean. Verdict: ready for Session 2.
+  - **Session 2 (next):** access visitor + raw records. `ReferenceExtractingVisitor`, `ResolverContext`, `DocblockTypeExtractor`, `Raw/*` records. Wire visitor into `ClassFileImporter`. Visitor-level unit tests against fixture files.
+  - **Session 3 (after that):** `ClassGraphCreator` (second pass) + `Access/*` concrete subclasses + edge wiring on `PhpClassLike`/`PhpMethod` + full test-parity port of `JavaAccessTest`, `AccessTargetTest`, `JavaFieldAccessTest` → `PhpPropertyAccessTest`, `DependencyTest`, `ClassFileImporterAccessesTest`, etc.
+  - **Re-estimated from 2 to 3 sessions** during phase-A planning. The access visitor is the irreducible large piece and warrants its own session boundary.
+  - Session-scoped plan: `~/.claude/plans/make-a-detailed-implementation-replicated-shore.md`.
+  - **Run static analysis with `vendor/bin/phpstan analyse --memory-limit=512M`** — the default 128M is insufficient for this codebase.
 - **Phase B — DSL core:** ⬜ not started.
 - **Phase C — PHPUnit integration:** ⬜ not started.
 - **Phase D — library rules (MVP slice):** ⬜ not started.
@@ -89,9 +109,17 @@ Each phase's PR/merge requires:
 3. PHPUnit suite green on PHP 8.4.
 4. PHPStan max + Psalm level 1 clean.
 
-## Subagent checkpoints
+## Subagent reviews
 
-At the end of each phase, run the checkpoints listed in the strategy plan **before** starting the next phase. These are gates, not optional. A test-parity subagent review is part of every checkpoint.
+**Per session (every session, not just at phase boundaries).** Before declaring a session done, run a 3-agent review round in parallel scoped to *what was delivered this session*:
+
+1. **Domain / coverage review (Explore)** — does this session's additions cover the relevant Java surface for PHP? Confirm intentional drops; surface accidental gaps and PHP-extras that should be modeled.
+2. **Code review (Explore)** — review this session's new production code for correctness, edge cases, PHP-idiomatic concerns, performance. Specific files, not the whole codebase.
+3. **Test-parity subset (Explore)** — for each ported class this session that has a Java analogue, diff the PHP test against the Java test. Note ports, deferrals, drops, and gaps.
+
+Cheap insurance: catches design issues before the next session piles work on top. Don't skip — the user has explicitly asked for it as a per-session habit.
+
+**Per phase (formal Checkpoint, per strategy plan).** At the end of each phase, run the wider Checkpoint reviews from `docs/strategy.md` **before** starting the next phase. These are gates: phase-wide test parity, full domain coverage, visitor correctness on hand-picked PHP patterns. Must pass before Phase B/C/D/E starts.
 
 ## Don't
 

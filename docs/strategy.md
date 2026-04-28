@@ -128,9 +128,11 @@ Java ArchUnit's test suite lives at `../ArchUnit/archunit/src/test/java/` (plus 
 
 Five phases. Phase boundaries are natural stop/resume points and the right moments for subagent review.
 
-### Phase A — Foundation & parser (2 sessions)
+### Phase A — Foundation & parser (3 sessions)
 
 Stand up the domain model and the import pipeline. No DSL yet.
+
+> **Note:** Originally estimated as 2 sessions; revised to 3 during phase-A planning. The access-extraction visitor is the single hardest piece in the entire port (no PHP library publishes class-to-class edges as a reusable visitor) and benefits from its own session boundary. Session 1 = base + domain skeleton + first-pass importer; Session 2 = access visitor + raw records; Session 3 = graph creator + edge wiring + test parity. Detailed plan in the `~/.claude/plans/` workspace.
 
 1. Repo skeleton: composer, PHPStan + Psalm configs, PHPUnit, CI, `Apache-2.0` license, README stub.
 2. `base/` — `DescribedPredicate`, `DescribedFunction`, small utilities.

@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ArchUnitPhp\Core\Importer;
+
+use ArchUnitPhp\Base\ArchUnitException;
+use ArchUnitPhp\Core\Domain\PhpClass;
+use ArchUnitPhp\Core\Domain\PhpClasses;
+use ArchUnitPhp\Core\Domain\PhpClassLike;
+use ArchUnitPhp\Core\Domain\PhpInterface;
+use ArchUnitPhp\Core\Domain\PhpTrait;
+use ArchUnitPhp\Core\Importer\ImportOption\FromComposerAutoload;
+use ArchUnitPhp\Core\Importer\Internal\ClassLikeConverter;
+use ArchUnitPhp\Core\Importer\Internal\ReflectionAdapter;
+use Roave\BetterReflection\Reflection\ReflectionClass;
+
+/**
+ * Public entry point. Discovers `.php` files under the given paths, applies
+ * `ImportOption` filters, and produces a `PhpClasses` collection of typed
+ * domain objects.
+ *
+ * Phase A first pass: structural model only — methods/properties/constants/
+ * enum-cases/types/attributes/inheritance edges. Access edges (`getAccessesFromSelf`
+ * etc.) are wired in Session 3 by `ClassGraphCreator`; until then they return `[]`.
+ */
+final class ClassFileImporter
+{
+    private readonly ImportOptions $options;
+
+    public function __construct(?ImportOptions $options = null)
+    {
+        $this->options = $options ?? new ImportOptions();
+    }
+
+    public function withImportOption(ImportOption $option): self
+    {
+        return new self($this->options->with($option));
+    }
+
+    public function withImportOptions(ImportOption ...$options): self
+    {
+        $merged = $this->options;
+        foreach ($options as $option) {
+            $merged = $merged->with($option);
+        }
+        return new self($merged);
+    }
+
+    public function importPath(string $path): PhpClasses
+    {
+        return $this->importPaths($path);
+    }
+
+    public function importPaths(string ...$paths): PhpClasses
+    {
+        $locations = Locations::ofPaths(...$paths);
+        $kept = array_values(array_filter(
+            $locations,
+            fn (Location $loc): bool => $this->options->shouldImport($loc),
+        ));
+
+        return $this->importLocations($kept);
+    }
+
+    public function importComposerProject(string $composerJsonPath, bool $includeDev = false): PhpClasses
+    {
+        $option = new FromComposerAutoload($composerJsonPath, $includeDev);
+        $importer = $this->withImportOption($option);
+        return $importer->importPaths(...$option->getDirectories());
+    }
+
+    /**
+     * @param list<Location> $locations
+     */
+    private function importLocations(array $locations): PhpClasses
+    {
+        if ($locations === []) {
+            return new PhpClasses([]);
+        }
+
+        $adapter = new ReflectionAdapter($locations);
+        $reflections = $adapter->reflectImportedClasses();
+
+        // Index by FQCN.
+        /** @var array<string, ReflectionClass> $byFqcn */
+        $byFqcn = [];
+        foreach ($reflections as $reflection) {
+            $fqcn = ltrim($reflection->getName(), '\\');
+            $byFqcn[$fqcn] = $reflection;
+        }
+
+        // Topological order: parents/interfaces/used-traits before dependents.
+        $order = self::topologicalSort($byFqcn);
+
+        $built = []; // FQCN → PhpClassLike
+        foreach ($order as $fqcn) {
+            $reflection = $byFqcn[$fqcn];
+
+            $superclass = null;
+            $parentName = $reflection->getParentClassName();
+            if ($parentName !== null && isset($built[ltrim($parentName, '\\')])) {
+                $resolved = $built[ltrim($parentName, '\\')];
+                if ($resolved instanceof PhpClass) {
+                    $superclass = $resolved;
+                }
+            }
+
+            $interfaces = [];
+            foreach (array_keys($reflection->getImmediateInterfaces()) as $name) {
+                $key = ltrim($name, '\\');
+                if (isset($built[$key]) && $built[$key] instanceof PhpInterface) {
+                    $interfaces[] = $built[$key];
+                }
+            }
+
+            $traits = [];
+            foreach ($reflection->getTraitNames() as $traitName) {
+                $key = ltrim($traitName, '\\');
+                if (isset($built[$key]) && $built[$key] instanceof PhpTrait) {
+                    $traits[] = $built[$key];
+                }
+            }
+
+            $built[$fqcn] = ClassLikeConverter::build($reflection, $superclass, $interfaces, $traits);
+        }
+
+        return new PhpClasses(array_values($built));
+    }
+
+    /**
+     * Topologically order FQCNs so that for any class C, its parent / extended
+     * interfaces / used traits appear before C. Externals (not in `$byFqcn`)
+     * are skipped — only the in-scope dependency edges constrain ordering.
+     *
+     * @param array<string, ReflectionClass> $byFqcn
+     * @return list<string>
+     */
+    private static function topologicalSort(array $byFqcn): array
+    {
+        $visited = [];
+        $temp = [];
+        $order = [];
+
+        $visit = function (string $fqcn) use (&$visit, &$visited, &$temp, &$order, $byFqcn): void {
+            if (isset($visited[$fqcn])) {
+                return;
+            }
+            if (isset($temp[$fqcn])) {
+                throw new ArchUnitException(sprintf('Cyclic class hierarchy involving %s', $fqcn));
+            }
+            $temp[$fqcn] = true;
+            $reflection = $byFqcn[$fqcn] ?? null;
+            if ($reflection !== null) {
+                $deps = [];
+                $parent = $reflection->getParentClassName();
+                if ($parent !== null) {
+                    $deps[] = ltrim($parent, '\\');
+                }
+                foreach (array_keys($reflection->getImmediateInterfaces()) as $name) {
+                    $deps[] = ltrim($name, '\\');
+                }
+                foreach ($reflection->getTraitNames() as $traitName) {
+                    $deps[] = ltrim($traitName, '\\');
+                }
+                foreach ($deps as $dep) {
+                    if (isset($byFqcn[$dep])) {
+                        $visit($dep);
+                    }
+                }
+            }
+            unset($temp[$fqcn]);
+            $visited[$fqcn] = true;
+            $order[] = $fqcn;
+        };
+
+        foreach (array_keys($byFqcn) as $fqcn) {
+            $visit($fqcn);
+        }
+        return $order;
+    }
+}
