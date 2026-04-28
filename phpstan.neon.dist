@@ -3,4 +3,8 @@ parameters:
     paths:
         - src
         - tests
+    excludePaths:
+        - tests/Fixtures/importer/accesses
+        - tests/Fixtures/importer/magicmethods
+        - tests/Fixtures/importer/enums
     treatPhpDocTypesAsCertain: false

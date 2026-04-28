@@ -12,6 +12,9 @@
         <directory name="tests" />
         <ignoreFiles>
             <directory name="vendor" />
+            <directory name="tests/Fixtures/importer/accesses" />
+            <directory name="tests/Fixtures/importer/magicmethods" />
+            <directory name="tests/Fixtures/importer/enums" />
         </ignoreFiles>
     </projectFiles>
 </psalm>

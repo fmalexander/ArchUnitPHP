@@ -12,6 +12,7 @@ use ArchUnitPhp\Core\Domain\PhpInterface;
 use ArchUnitPhp\Core\Domain\PhpTrait;
 use ArchUnitPhp\Core\Importer\ImportOption\FromComposerAutoload;
 use ArchUnitPhp\Core\Importer\Internal\ClassFileParser;
+use ArchUnitPhp\Core\Importer\Internal\ClassGraphCreator;
 use ArchUnitPhp\Core\Importer\Internal\ClassLikeConverter;
 use ArchUnitPhp\Core\Importer\Internal\ReflectionAdapter;
 use Roave\BetterReflection\Reflection\ReflectionClass;
@@ -127,6 +128,8 @@ final class ClassFileImporter
         }
 
         $this->bindRawAccessRecords($locations, $built);
+
+        (new ClassGraphCreator($built))->createGraph();
 
         return new PhpClasses(array_values($built));
     }

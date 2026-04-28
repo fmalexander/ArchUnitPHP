@@ -145,14 +145,11 @@ final class ClassFileImporterIntegrationTest extends TestCase
         self::assertNotContains(PhpModifier::ABSTRACT, $polite->getModifiers());
     }
 
-    public function test_no_accesses_in_session_1(): void
+    public function test_accesses_populated_after_session_3(): void
     {
-        // Per Phase A's session split, accesses are wired in Session 3.
-        // For now they return [].
         $classes = (new ClassFileImporter())->importPath(self::FIXTURES);
         $polite = $classes->get('ArchUnitPhp\\Tests\\Fixtures\\importer\\sample\\PoliteGreeter');
 
-        self::assertSame([], $polite->getAccessesFromSelf());
-        self::assertSame([], $polite->getAccessesToSelf());
+        self::assertNotSame([], $polite->getAccessesFromSelf());
     }
 }

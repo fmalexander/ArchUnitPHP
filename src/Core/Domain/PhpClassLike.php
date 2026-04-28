@@ -48,6 +48,20 @@ abstract class PhpClassLike implements
 
     private bool $rawAccessRecordsBound = false;
 
+    /** @var list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> */
+    private array $accessesFromSelf = [];
+
+    /** @var list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> */
+    private array $accessesToSelf = [];
+
+    /** @var list<\ArchUnitPhp\Core\Domain\Dependency> */
+    private array $dependenciesFromSelf = [];
+
+    /** @var list<\ArchUnitPhp\Core\Domain\Dependency> */
+    private array $dependenciesToSelf = [];
+
+    private bool $accessesBound = false;
+
     /**
      * @param list<PhpModifier> $modifiers
      * @param list<PhpAttribute> $attributes
@@ -228,47 +242,62 @@ abstract class PhpClassLike implements
     /**
      * Access edges *from* members of this class-like (method calls, property
      * accesses, instantiations, etc., made by code declared inside this class).
-     * Empty in Phase A Sessions 1–2; populated in Session 3 by `ClassGraphCreator`.
      *
      * @return list<\ArchUnitPhp\Core\Domain\Access\PhpAccess>
      */
-    public function getAccessesFromSelf(): array
+    final public function getAccessesFromSelf(): array
     {
-        return [];
+        return $this->accessesFromSelf;
     }
 
     /**
      * Access edges *to* members of this class-like (other code that calls
      * methods on, accesses properties of, instantiates, this class).
-     * Empty in Phase A Sessions 1–2.
      *
      * @return list<\ArchUnitPhp\Core\Domain\Access\PhpAccess>
      */
-    public function getAccessesToSelf(): array
+    final public function getAccessesToSelf(): array
     {
-        return [];
+        return $this->accessesToSelf;
     }
 
     /**
      * Class-to-class dependencies originating from this class-like.
-     * Empty in Phase A Sessions 1–2.
      *
      * @return list<\ArchUnitPhp\Core\Domain\Dependency>
      */
-    public function getDirectDependenciesFromSelf(): array
+    final public function getDirectDependenciesFromSelf(): array
     {
-        return [];
+        return $this->dependenciesFromSelf;
     }
 
     /**
      * Class-to-class dependencies pointing at this class-like.
-     * Empty in Phase A Sessions 1–2.
      *
      * @return list<\ArchUnitPhp\Core\Domain\Dependency>
      */
-    public function getDirectDependenciesToSelf(): array
+    final public function getDirectDependenciesToSelf(): array
     {
-        return [];
+        return $this->dependenciesToSelf;
+    }
+
+    /**
+     * @internal
+     * @param list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $fromSelf
+     * @param list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $toSelf
+     * @param list<\ArchUnitPhp\Core\Domain\Dependency> $depsFromSelf
+     * @param list<\ArchUnitPhp\Core\Domain\Dependency> $depsToSelf
+     */
+    final public function _bindAccesses(array $fromSelf, array $toSelf, array $depsFromSelf, array $depsToSelf): void
+    {
+        if ($this->accessesBound) {
+            throw new \LogicException(sprintf('Accesses already bound for %s.', $this->fqcn));
+        }
+        $this->accessesFromSelf = $fromSelf;
+        $this->accessesToSelf = $toSelf;
+        $this->dependenciesFromSelf = $depsFromSelf;
+        $this->dependenciesToSelf = $depsToSelf;
+        $this->accessesBound = true;
     }
 
     /**

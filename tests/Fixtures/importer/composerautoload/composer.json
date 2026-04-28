@@ -1,0 +1,8 @@
+{
+    "name": "test/composer-autoload-fixture",
+    "autoload": {
+        "psr-4": {
+            "ArchUnitPhp\\Tests\\Fixtures\\importer\\composerautoload\\Src\\": "src/"
+        }
+    }
+}

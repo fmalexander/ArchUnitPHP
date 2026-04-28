@@ -13,6 +13,11 @@ final class PhpMethod extends PhpMember implements HasReturnType, HasParameterTy
 {
     public const CONSTRUCTOR_NAME = '__construct';
 
+    /** @var list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> */
+    private array $accessesFromSelf = [];
+
+    private bool $accessesBound = false;
+
     /** @var list<string> */
     private const MAGIC_METHOD_NAMES = [
         '__construct',
@@ -88,6 +93,63 @@ final class PhpMethod extends PhpMember implements HasReturnType, HasParameterTy
     public function getThrowsDeclarations(): array
     {
         return $this->throwsDeclarations;
+    }
+
+    /**
+     * Access edges that originate inside this method's body. Populated in
+     * Phase A Session 3 by `ClassGraphCreator`; empty before that.
+     *
+     * @return list<\ArchUnitPhp\Core\Domain\Access\PhpAccess>
+     */
+    public function getAccessesFromSelf(): array
+    {
+        return $this->accessesFromSelf;
+    }
+
+    /**
+     * Method calls (instance + static) and method references made from this
+     * method's body — a filter over `getAccessesFromSelf()` for the call-site
+     * subset most rules care about.
+     *
+     * @return list<\ArchUnitPhp\Core\Domain\Access\PhpAccess>
+     */
+    public function getCallsFromSelf(): array
+    {
+        return array_values(array_filter(
+            $this->accessesFromSelf,
+            static fn (\ArchUnitPhp\Core\Domain\Access\PhpAccess $a): bool =>
+                $a instanceof \ArchUnitPhp\Core\Domain\Access\PhpMethodCall
+                || $a instanceof \ArchUnitPhp\Core\Domain\Access\PhpStaticMethodCall
+                || $a instanceof \ArchUnitPhp\Core\Domain\Access\PhpMethodReference
+                || $a instanceof \ArchUnitPhp\Core\Domain\Access\PhpInstantiation,
+        ));
+    }
+
+    /**
+     * `instanceof` checks inside this method's body.
+     *
+     * @return list<\ArchUnitPhp\Core\Domain\Access\PhpInstanceofCheck>
+     */
+    public function getInstanceofChecks(): array
+    {
+        return array_values(array_filter(
+            $this->accessesFromSelf,
+            static fn (\ArchUnitPhp\Core\Domain\Access\PhpAccess $a): bool =>
+                $a instanceof \ArchUnitPhp\Core\Domain\Access\PhpInstanceofCheck,
+        ));
+    }
+
+    /**
+     * @internal
+     * @param list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $accesses
+     */
+    public function _bindAccesses(array $accesses): void
+    {
+        if ($this->accessesBound) {
+            throw new \LogicException(sprintf('Accesses already bound for %s::%s.', $this->owner->getFullName(), $this->name));
+        }
+        $this->accessesFromSelf = $accesses;
+        $this->accessesBound = true;
     }
 
     /**
