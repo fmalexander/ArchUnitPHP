@@ -15,6 +15,7 @@
             <directory name="tests/Fixtures/importer/accesses" />
             <directory name="tests/Fixtures/importer/magicmethods" />
             <directory name="tests/Fixtures/importer/enums" />
+            <directory name="tests/Fixtures/dsl" />
         </ignoreFiles>
     </projectFiles>
 </psalm>

@@ -119,8 +119,12 @@ final class ClassesShouldInternal implements ClassesShould, ClassesShouldConjunc
     #[\Override]
     public function andShould(): ClassesShould
     {
-        // The next captured clause is AND-conjoined with the existing chain.
-        return new self($this->transformer, $this->clauses, $this->priority, false);
+        // Preserve `negateOuter` so subsequent clauses captured via the new
+        // builder are still negated when the original chain came through
+        // `noClasses()`. The conjunction itself is AND-shaped via `append()`
+        // — the second clause continues to be wrapped in `never()`, matching
+        // the per-clause negation model.
+        return new self($this->transformer, $this->clauses, $this->priority, $this->negateOuter);
     }
 
     #[\Override]

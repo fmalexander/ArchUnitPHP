@@ -56,6 +56,27 @@ final class ClassesTransformers
     {
         return new FieldsTransformerImpl();
     }
+
+    /**
+     * Code-units in PHP are just methods (no separate JavaCodeUnit hierarchy).
+     * Re-uses the methods transformer with a description override.
+     *
+     * @return ClassesTransformer<PhpMethod>
+     */
+    public static function codeUnits(): ClassesTransformer
+    {
+        return (new MethodsTransformerImpl())->as('code units');
+    }
+
+    /**
+     * Constructors filter — only methods named `__construct`.
+     *
+     * @return ClassesTransformer<PhpMethod>
+     */
+    public static function constructors(): ClassesTransformer
+    {
+        return new ConstructorsTransformerImpl();
+    }
 }
 
 /**
@@ -130,6 +151,35 @@ final class MethodsTransformerImpl extends AbstractClassesTransformer
             }
         }
         return $methods;
+    }
+}
+
+/**
+ * @internal
+ * @extends AbstractClassesTransformer<PhpMethod>
+ */
+final class ConstructorsTransformerImpl extends AbstractClassesTransformer
+{
+    public function __construct()
+    {
+        parent::__construct('constructors');
+    }
+
+    /**
+     * @return iterable<PhpMethod>
+     */
+    #[\Override]
+    protected function doTransform(PhpClasses $classes): iterable
+    {
+        $constructors = [];
+        foreach ($classes as $class) {
+            foreach ($class->getMethods() as $method) {
+                if ($method->isConstructor()) {
+                    $constructors[] = $method;
+                }
+            }
+        }
+        return $constructors;
     }
 }
 

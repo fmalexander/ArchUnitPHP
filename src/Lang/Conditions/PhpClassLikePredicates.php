@@ -699,6 +699,24 @@ final class PhpClassLikePredicates
     }
 
     /**
+     * Public-internal alias for `walkMetaPredicate` consumed by sibling
+     * predicate facades (`PhpMemberPredicates`, `PhpParameterPredicates`).
+     *
+     * @param list<\ArchUnitPhp\Core\Domain\PhpAttribute> $attributes
+     * @param DescribedPredicate<PhpClassLike> $predicate
+     * @param array<string, true> $visited
+     * @internal
+     */
+    public static function walkMetaPredicateForExternal(
+        array $attributes,
+        DescribedPredicate $predicate,
+        \ArchUnitPhp\Core\Domain\PhpClasses $registry,
+        array $visited,
+    ): bool {
+        return self::walkMetaPredicate($attributes, $predicate, $registry, $visited);
+    }
+
+    /**
      * @param list<\ArchUnitPhp\Core\Domain\PhpAttribute> $attributes
      * @param DescribedPredicate<PhpClassLike> $predicate
      * @param array<string, true> $visited

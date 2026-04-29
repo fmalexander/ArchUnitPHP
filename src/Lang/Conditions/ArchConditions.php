@@ -6,11 +6,15 @@ namespace ArchUnitPhp\Lang\Conditions;
 
 use ArchUnitPhp\Base\DescribedPredicate;
 use ArchUnitPhp\Core\Domain\PhpClassLike;
+use ArchUnitPhp\Core\Domain\PhpMember;
+use ArchUnitPhp\Core\Domain\PhpMethod;
 use ArchUnitPhp\Lang\ArchCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\AnyDependencyCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\BeAccessedByCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\ClassAccessesCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\ConditionByPredicate;
+use ArchUnitPhp\Lang\Internal\Conditions\MemberAccessedByClassesCondition;
+use ArchUnitPhp\Lang\Internal\Conditions\MemberAccessedByMethodsCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\NeverCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\OnlyDependencyCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\TransitiveDependencyCondition;
@@ -146,5 +150,42 @@ final class ArchConditions
     public static function never(ArchCondition $condition): ArchCondition
     {
         return new NeverCondition($condition);
+    }
+
+    // ============================================================ member-level
+
+    /**
+     * "be accessed by classes that <predicate>" — at least one access reaching
+     * this member must originate from a class matching the predicate.
+     *
+     * @param DescribedPredicate<PhpClassLike> $predicate
+     * @return ArchCondition<PhpMember>
+     */
+    public static function beAccessedByClassesThatMember(DescribedPredicate $predicate): ArchCondition
+    {
+        return new MemberAccessedByClassesCondition($predicate, only: false);
+    }
+
+    /**
+     * "only be accessed by classes that <predicate>" — every access reaching
+     * this member must originate from a class matching the predicate.
+     *
+     * @param DescribedPredicate<PhpClassLike> $predicate
+     * @return ArchCondition<PhpMember>
+     */
+    public static function onlyBeAccessedByClassesThatMember(DescribedPredicate $predicate): ArchCondition
+    {
+        return new MemberAccessedByClassesCondition($predicate, only: true);
+    }
+
+    /**
+     * "be accessed by methods that <predicate>".
+     *
+     * @param DescribedPredicate<PhpMethod> $predicate
+     * @return ArchCondition<PhpMember>
+     */
+    public static function beAccessedByMethodsThat(DescribedPredicate $predicate): ArchCondition
+    {
+        return new MemberAccessedByMethodsCondition($predicate);
     }
 }

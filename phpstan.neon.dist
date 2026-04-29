@@ -7,4 +7,5 @@ parameters:
         - tests/Fixtures/importer/accesses
         - tests/Fixtures/importer/magicmethods
         - tests/Fixtures/importer/enums
+        - tests/Fixtures/dsl
     treatPhpDocTypesAsCertain: false
