@@ -165,9 +165,14 @@ final class PhpClassLikePredicates
      */
     public static function resideInNamespace(string $identifier): DescribedPredicate
     {
+        $tokens = self::tokenizeIdentifier($identifier);
         return DescribedPredicate::describe(
             sprintf("reside in namespace '%s'", $identifier),
-            static fn (PhpClassLike $c): bool => self::namespaceMatches($c, $identifier),
+            static function (PhpClassLike $c) use ($tokens): bool {
+                $namespace = $c->getNamespace()->getName();
+                $segments = $namespace === '' ? [] : explode('\\', $namespace);
+                return self::matchTokens($tokens, $segments, 0, 0);
+            },
         );
     }
 
@@ -176,12 +181,18 @@ final class PhpClassLikePredicates
      */
     public static function resideInAnyNamespace(string ...$identifiers): DescribedPredicate
     {
+        $tokensList = [];
+        foreach ($identifiers as $identifier) {
+            $tokensList[] = self::tokenizeIdentifier($identifier);
+        }
         $list = "['" . implode("', '", $identifiers) . "']";
         return DescribedPredicate::describe(
             sprintf("reside in any namespace %s", $list),
-            static function (PhpClassLike $c) use ($identifiers): bool {
-                foreach ($identifiers as $id) {
-                    if (self::namespaceMatches($c, $id)) {
+            static function (PhpClassLike $c) use ($tokensList): bool {
+                $namespace = $c->getNamespace()->getName();
+                $segments = $namespace === '' ? [] : explode('\\', $namespace);
+                foreach ($tokensList as $tokens) {
+                    if (self::matchTokens($tokens, $segments, 0, 0)) {
                         return true;
                     }
                 }
@@ -205,11 +216,6 @@ final class PhpClassLikePredicates
     {
         $list = "['" . implode("', '", $identifiers) . "']";
         return self::resideInAnyNamespace(...$identifiers)->negate()->as('reside outside of namespaces %s', $list);
-    }
-
-    private static function namespaceMatches(PhpClassLike $c, string $identifier): bool
-    {
-        return self::namespaceIdentifierMatches($identifier, $c->getNamespace()->getName());
     }
 
     /**

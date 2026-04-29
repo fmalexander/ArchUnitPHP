@@ -33,16 +33,28 @@ use ArchUnitPhp\Lang\SimpleConditionEvent;
  */
 final class ClassAccessTargetCondition extends ArchCondition
 {
+    /** @var array<string, true>|null indexed by PhpAccessKind->value; null means "all dynamic accesses" */
+    private readonly ?array $kindSet;
+
     /**
      * @param DescribedPredicate<PhpAccess> $predicate
      * @param list<PhpAccessKind>|null $kindFilter null means "all dynamic accesses"
      */
     public function __construct(
         private readonly DescribedPredicate $predicate,
-        private readonly ?array $kindFilter,
+        ?array $kindFilter,
         private readonly bool $only,
         string $verbDescription,
     ) {
+        if ($kindFilter === null) {
+            $this->kindSet = null;
+        } else {
+            $set = [];
+            foreach ($kindFilter as $kind) {
+                $set[$kind->value] = true;
+            }
+            $this->kindSet = $set;
+        }
         parent::__construct(self::composeDescription($verbDescription, $predicate));
     }
 
@@ -101,13 +113,13 @@ final class ClassAccessTargetCondition extends ArchCondition
     private function filteredAccesses(PhpClassLike $item): array
     {
         $all = $item->getAccessesFromSelf();
-        if ($this->kindFilter === null) {
+        if ($this->kindSet === null) {
             return $all;
         }
-        $kinds = $this->kindFilter;
+        $set = $this->kindSet;
         return array_values(array_filter(
             $all,
-            static fn (PhpAccess $a): bool => in_array($a->getKind(), $kinds, true),
+            static fn (PhpAccess $a): bool => isset($set[$a->getKind()->value]),
         ));
     }
 }

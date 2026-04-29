@@ -29,13 +29,8 @@ use ArchUnitPhp\Lang\Internal\Conditions\OnlyHaveDependentClassesCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\TransitiveDependencyCondition;
 
 /**
- * Static factory facade for class-level `ArchCondition`s. Mirrors
- * `lang/conditions/ArchConditions.java`. Phase B Session 1 ships the
- * dependency / access conjugates plus the predicate-lifted conditions used
- * by `ClassesShould`.
- *
- * Member-level conditions (`accessFieldsWhere`, `callMethodsThat`, …) land in
- * Session 2 alongside the member-subject DSL.
+ * Static factory facade for `ArchCondition`s. Mirrors
+ * `lang/conditions/ArchConditions.java`.
  */
 final class ArchConditions
 {

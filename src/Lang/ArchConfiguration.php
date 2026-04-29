@@ -117,9 +117,9 @@ final class ArchConfiguration
 
     /**
      * Run `$callback` with the given properties applied as overrides; restore
-     * previous values when the callback returns or throws. Phase B Session 1
-     * supports key/value overrides as `array<string, string>`. The callback
-     * receives this `ArchConfiguration` and may inspect / further mutate it.
+     * previous values when the callback returns or throws. Overrides are
+     * passed as `array<string, string>`. The callback receives this
+     * `ArchConfiguration` and may inspect / further mutate it.
      *
      * @template R
      * @param array<string, string> $overrides

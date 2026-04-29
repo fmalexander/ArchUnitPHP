@@ -16,9 +16,6 @@ use ArchUnitPhp\Lang\Syntax\Internal\Creator;
 /**
  * Public DSL entry-point facade. Mirrors `lang/syntax/ArchRuleDefinition.java`.
  *
- * Phase B Session 2 adds the member/method/field/codeUnit/constructor
- * subjects on top of Session 1's classes-only surface.
- *
  * Usage:
  *
  *     use ArchUnitPhp\Lang\Syntax\ArchRuleDefinition as A;

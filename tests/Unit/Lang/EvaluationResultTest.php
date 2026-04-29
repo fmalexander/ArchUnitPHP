@@ -10,14 +10,14 @@ use ArchUnitPhp\Lang\EvaluationResult;
 use ArchUnitPhp\Lang\Internal\FilteredConditionEvent;
 use ArchUnitPhp\Lang\Priority;
 use ArchUnitPhp\Lang\SimpleConditionEvent;
+use ArchUnitPhp\Lang\ViolationHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Ports the line-filter slice of Java's `EvaluationResultTest` —
- * `filterDescriptionsMatching(linePredicate)`. Other behaviors of
- * `EvaluationResult` (priority, description, violation handling) are exercised
- * indirectly through `FailureReportTest` and the integration suite.
+ * `filterDescriptionsMatching(linePredicate)` — and the violation-handler
+ * dispatch that Java covers in `ViolationHandlingTest`.
  */
 #[CoversClass(EvaluationResult::class)]
 #[CoversClass(FilteredConditionEvent::class)]
@@ -150,5 +150,44 @@ final class EvaluationResultTest extends TestCase
         $first = $filtered->events->getViolating()[0];
 
         self::assertSame(['domain object'], $first->getCorrespondingObjects());
+    }
+
+    public function test_handle_violations_dispatches_each_violation_to_handler(): void
+    {
+        $events = new ConditionEvents();
+        $events->add(SimpleConditionEvent::satisfied('ok', 'no problem'));
+        $events->add(SimpleConditionEvent::violated('Foo', 'first failure'));
+        $events->add(SimpleConditionEvent::violated('Bar', 'second failure'));
+
+        $result = new EvaluationResult(
+            'rule',
+            Priority::MEDIUM,
+            $events,
+            AllowEmptyShould::DISALLOW,
+            inputWasEmpty: false,
+        );
+
+        $handler = new
+            /** @implements ViolationHandler<mixed> */
+            class implements ViolationHandler {
+            /** @var list<array{objects: list<mixed>, message: string}> */
+            public array $received = [];
+
+            #[\Override]
+            public function handle(array $violatingObjects, string $message): void
+            {
+                $this->received[] = ['objects' => $violatingObjects, 'message' => $message];
+            }
+        };
+
+        $result->handleViolations($handler);
+
+        self::assertSame(
+            [
+                ['objects' => ['Foo'], 'message' => 'first failure'],
+                ['objects' => ['Bar'], 'message' => 'second failure'],
+            ],
+            $handler->received,
+        );
     }
 }
