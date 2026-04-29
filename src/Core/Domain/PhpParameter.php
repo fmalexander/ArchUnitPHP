@@ -13,6 +13,10 @@ use ArchUnitPhp\Core\Domain\Type\PhpType;
 /**
  * A method/function parameter. Carries its name, declared type, and any attributes.
  * Default-value information is captured as the source-text literal (not evaluated).
+ *
+ * The `owner` / `index` back-pointers are populated by `PhpMethod`'s constructor
+ * via `withOwner()`. Free-standing `PhpParameter` instances (e.g. in unit tests
+ * that don't construct a method) carry `owner === null` and `index === 0`.
  */
 final readonly class PhpParameter implements HasName, HasType, HasAnnotations, CanBeAnnotated
 {
@@ -27,7 +31,39 @@ final readonly class PhpParameter implements HasName, HasType, HasAnnotations, C
         public bool $isVariadic,
         public bool $isPassedByReference,
         public array $attributes,
+        public ?PhpMethod $owner = null,
+        public int $index = 0,
     ) {
+    }
+
+    /**
+     * Returns a copy of this parameter with the given method as `owner` and
+     * the given positional index. Used by `PhpMethod`'s constructor to wire
+     * the back-pointer once the method instance exists.
+     */
+    public function withOwner(PhpMethod $owner, int $index): self
+    {
+        return new self(
+            $this->name,
+            $this->type,
+            $this->hasDefault,
+            $this->defaultLiteral,
+            $this->isVariadic,
+            $this->isPassedByReference,
+            $this->attributes,
+            $owner,
+            $index,
+        );
+    }
+
+    public function getOwner(): ?PhpMethod
+    {
+        return $this->owner;
+    }
+
+    public function getIndex(): int
+    {
+        return $this->index;
     }
 
     #[\Override]

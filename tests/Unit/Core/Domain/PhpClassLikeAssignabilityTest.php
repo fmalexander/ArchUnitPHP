@@ -198,6 +198,34 @@ final class PhpClassLikeAssignabilityTest extends TestCase
         self::assertSame(['App\\Foo', 'Stringable'], $impl->getInterfaceNames());
     }
 
+    public function test_interface_isAssignableFrom_walks_implementors(): void
+    {
+        $iface = $this->makeInterface('App\\Renderable');
+        $impl = $this->makeClass('App\\Box', null, [$iface], [], null, ['App\\Renderable'], []);
+        $iface->_bindImplementors([$impl]);
+
+        self::assertTrue($iface->isAssignableFrom('App\\Box'));
+        self::assertTrue($iface->isAssignableFrom('App\\Renderable'));
+        self::assertFalse($iface->isAssignableFrom('App\\Unrelated'));
+    }
+
+    public function test_interface_isAssignableFrom_walks_subinterfaces(): void
+    {
+        $base = $this->makeInterface('App\\Base');
+        $sub = new PhpInterface('App\\Sub', [], [], new SourceCodeLocation('/Sub.php'), null, [$base], ['App\\Base']);
+        $impl = $this->makeClass('App\\Impl', null, [$sub], [], null, ['App\\Sub'], []);
+        $base->_bindImplementors([$sub, $impl]);
+
+        self::assertTrue($base->isAssignableFrom('App\\Sub'));
+        self::assertTrue($base->isAssignableFrom('App\\Impl'));
+    }
+
+    public function test_assignableTo_returns_false_for_unknown_external_class(): void
+    {
+        $foo = $this->makeClass('App\\Foo');
+        self::assertFalse($foo->isAssignableTo('Some\\Unimported\\Class'));
+    }
+
     /**
      * @param list<PhpInterface> $interfaces
      * @param list<PhpTrait> $traits

@@ -44,6 +44,37 @@ final readonly class Dependency implements HasDescription, HasSourceCodeLocation
         return $this->targetClass;
     }
 
+    /**
+     * Value equality: two `Dependency` instances are equal iff their origin
+     * and target class FQCNs, source location, and description all match. The
+     * `PhpClassLike` instances themselves are not compared by identity — two
+     * dependencies referring to the same logical edge in two different imports
+     * compare equal.
+     */
+    public function equals(self $other): bool
+    {
+        return $this->hashKey() === $other->hashKey();
+    }
+
+    /**
+     * Stable string key suitable for hashing / set-deduplication / persistence.
+     * Combines origin FQCN, target FQCN, file path, line, and description —
+     * the same axes that distinguish two `Dependency` records in the import.
+     *
+     * Phase D's `freeze` rule will use this to write violation snapshots.
+     */
+    public function hashKey(): string
+    {
+        return sprintf(
+            '%s -> %s @ %s:%d :: %s',
+            $this->originClass->getFullName(),
+            $this->targetClass->getFullName(),
+            $this->sourceCodeLocation->filePath,
+            $this->sourceCodeLocation->lineNumber,
+            $this->description,
+        );
+    }
+
     #[\Override]
     public function getDescription(): string
     {

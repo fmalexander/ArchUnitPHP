@@ -68,6 +68,32 @@ final class PhpNamespaceTest extends TestCase
         self::assertTrue(PhpNamespace::root()->contains('Anything\\AtAll'));
     }
 
+    public function test_contains_respects_segment_boundary(): void
+    {
+        // `Foo` should contain `Foo\Bar` but not `FooBar` (no segment boundary).
+        $foo = new PhpNamespace('Foo');
+        self::assertTrue($foo->contains('Foo\\Bar'));
+        self::assertTrue($foo->contains('Foo\\Bar\\Baz'));
+        self::assertFalse($foo->contains('FooBar'));
+        self::assertFalse($foo->contains('FooBar\\Baz'));
+        self::assertFalse($foo->contains('Other\\Foo\\Bar'));
+    }
+
+    public function test_value_equality_by_string(): void
+    {
+        $a = new PhpNamespace('Foo\\Bar');
+        $b = new PhpNamespace('Foo\\Bar');
+        self::assertEquals($a, $b);
+        self::assertSame($a->getName(), $b->getName());
+    }
+
+    public function test_distinct_namespaces_are_unequal(): void
+    {
+        $a = new PhpNamespace('Foo\\Bar');
+        $b = new PhpNamespace('Foo\\Baz');
+        self::assertNotEquals($a, $b);
+    }
+
     public function test_string_form(): void
     {
         self::assertSame('Foo\\Bar', (string) new PhpNamespace('Foo\\Bar'));

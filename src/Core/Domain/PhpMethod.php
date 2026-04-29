@@ -39,6 +39,9 @@ final class PhpMethod extends PhpMember implements HasReturnType, HasParameterTy
         '__debugInfo',
     ];
 
+    /** @var list<PhpParameter> */
+    public readonly array $parameters;
+
     /**
      * @param list<PhpModifier> $modifiers
      * @param list<PhpAttribute> $attributes
@@ -52,11 +55,16 @@ final class PhpMethod extends PhpMember implements HasReturnType, HasParameterTy
         array $modifiers,
         array $attributes,
         SourceCodeLocation $sourceCodeLocation,
-        public readonly array $parameters,
+        array $parameters,
         public readonly PhpType $returnType,
         public readonly array $throwsDeclarations = [],
     ) {
         parent::__construct($name, $owner, $visibility, $modifiers, $attributes, $sourceCodeLocation);
+        $rebuilt = [];
+        foreach ($parameters as $i => $parameter) {
+            $rebuilt[] = $parameter->withOwner($this, $i);
+        }
+        $this->parameters = $rebuilt;
     }
 
     public function isConstructor(): bool

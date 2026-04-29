@@ -282,6 +282,43 @@ abstract class PhpClassLike implements
     }
 
     /**
+     * Transitive forward dependencies — everything reachable by following
+     * `getDirectDependenciesFromSelf()` from this class-like, breadth-first.
+     * Self-loops and revisits short-circuit; the returned list contains one
+     * `Dependency` instance per (origin, target, location, description) tuple
+     * encountered along the walk. The instance's own FQCN never appears as a
+     * target.
+     *
+     * Walks only into in-scope `PhpClassLike` targets. External targets are
+     * still included as terminal `Dependency` records, but their further
+     * dependencies are unreachable.
+     *
+     * @return list<\ArchUnitPhp\Core\Domain\Dependency>
+     */
+    final public function getTransitiveDependenciesFromSelf(): array
+    {
+        $collected = [];
+        $visited = [spl_object_id($this) => true];
+        $queue = [$this];
+
+        while ($queue !== []) {
+            $current = array_shift($queue);
+            foreach ($current->getDirectDependenciesFromSelf() as $dependency) {
+                $collected[] = $dependency;
+                $target = $dependency->getTargetClass();
+                $key = spl_object_id($target);
+                if (isset($visited[$key])) {
+                    continue;
+                }
+                $visited[$key] = true;
+                $queue[] = $target;
+            }
+        }
+
+        return $collected;
+    }
+
+    /**
      * @internal
      * @param list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $fromSelf
      * @param list<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $toSelf

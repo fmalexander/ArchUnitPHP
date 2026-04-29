@@ -203,6 +203,42 @@ final class PhpClass extends PhpClassLike
         return $this->subclasses;
     }
 
+    /**
+     * All transitive subclasses — direct subclasses, their subclasses, and so
+     * on. Limited to the imported set; deduplicated by FQCN.
+     *
+     * @return list<PhpClass>
+     */
+    public function getAllSubclasses(): array
+    {
+        $result = [];
+        $stack = $this->subclasses;
+        while ($stack !== []) {
+            $current = array_pop($stack);
+            if (isset($result[$current->fqcn])) {
+                continue;
+            }
+            $result[$current->fqcn] = $current;
+            foreach ($current->subclasses as $sub) {
+                $stack[] = $sub;
+            }
+        }
+        return array_values($result);
+    }
+
+    /**
+     * The class hierarchy chain starting from `$this` and walking up: `[$this,
+     * parent, parent's parent, ...]`. Terminates at the first external
+     * (unimported) class — that is, the chain only contains classes in the
+     * imported set.
+     *
+     * @return list<PhpClass>
+     */
+    public function getClassHierarchy(): array
+    {
+        return [$this, ...$this->getAllSuperclasses()];
+    }
+
     #[\Override]
     public function getDirectSupertypeNames(): array
     {

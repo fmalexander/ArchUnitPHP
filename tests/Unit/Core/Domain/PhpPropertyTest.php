@@ -129,6 +129,68 @@ final class PhpPropertyTest extends TestCase
         self::assertNull($prop->getWriteHook());
     }
 
+    public function test_static_property(): void
+    {
+        $owner = $this->makeOwner();
+        $prop = new PhpProperty(
+            'instances',
+            $owner,
+            PhpVisibility::PUBLIC,
+            [PhpModifier::STATIC],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            PhpPrimitiveType::INT,
+            true,
+            '0',
+            false,
+        );
+
+        self::assertTrue(in_array(PhpModifier::STATIC, $prop->getModifiers(), true));
+        self::assertFalse($prop->isReadonly());
+    }
+
+    public function test_uninitialized_typed_property(): void
+    {
+        // PHP semantic: typed property without an initializer is "uninitialized".
+        // The domain model captures this via `hasDefault === false`.
+        $owner = $this->makeOwner();
+        $prop = new PhpProperty(
+            'lazyService',
+            $owner,
+            PhpVisibility::PRIVATE,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            new PhpClassType('App\\Service'),
+            hasDefault: false,
+            defaultLiteral: null,
+            isPromoted: false,
+        );
+
+        self::assertFalse($prop->hasDefault());
+        self::assertNull($prop->getDefaultLiteral());
+    }
+
+    public function test_property_with_default_value(): void
+    {
+        $owner = $this->makeOwner();
+        $prop = new PhpProperty(
+            'count',
+            $owner,
+            PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            PhpPrimitiveType::INT,
+            hasDefault: true,
+            defaultLiteral: '0',
+            isPromoted: false,
+        );
+
+        self::assertTrue($prop->hasDefault());
+        self::assertSame('0', $prop->getDefaultLiteral());
+    }
+
     public function test_asymmetric_visibility(): void
     {
         $owner = $this->makeOwner();

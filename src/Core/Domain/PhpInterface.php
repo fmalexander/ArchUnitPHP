@@ -79,11 +79,47 @@ final class PhpInterface extends PhpClassLike
      * Reverse-dependency: the set of classes/enums that implement this interface.
      * Empty in Sessions 1–2.
      *
+     * Note: this list is heterogeneous — when an interface `Sub` extends `$this`,
+     * `Sub` also appears here alongside concrete implementing classes/enums.
+     *
      * @return list<PhpClassLike>
      */
     public function getImplementors(): array
     {
         return $this->implementors;
+    }
+
+    /**
+     * All transitive implementors — direct implementors, plus implementors of
+     * sub-interfaces, plus subclasses of any implementing class, recursively.
+     * Limited to the imported set; deduplicated by FQCN.
+     *
+     * @return list<PhpClassLike>
+     */
+    public function getAllImplementors(): array
+    {
+        $result = [];
+        $stack = $this->implementors;
+        while ($stack !== []) {
+            $current = array_pop($stack);
+            if (isset($result[$current->fqcn])) {
+                continue;
+            }
+            $result[$current->fqcn] = $current;
+            if ($current instanceof self) {
+                foreach ($current->implementors as $impl) {
+                    $stack[] = $impl;
+                }
+            }
+            if ($current instanceof PhpClass) {
+                foreach ($current->getAllSubclasses() as $sub) {
+                    if (!isset($result[$sub->fqcn])) {
+                        $result[$sub->fqcn] = $sub;
+                    }
+                }
+            }
+        }
+        return array_values($result);
     }
 
     #[\Override]

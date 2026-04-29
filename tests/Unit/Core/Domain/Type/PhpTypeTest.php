@@ -43,6 +43,35 @@ final class PhpTypeTest extends TestCase
         self::assertSame(['\\Foo\\Bar'], $type->getErasure());
     }
 
+    public function test_primitive_type_full_set(): void
+    {
+        // The full set of PhpPrimitiveType cases — every case round-trips its
+        // name and produces an empty erasure.
+        $expected = [
+            'int', 'float', 'string', 'bool', 'true', 'false',
+            'array', 'object', 'callable', 'iterable',
+            'null', 'void', 'never', 'mixed',
+        ];
+        $actual = array_map(static fn (PhpPrimitiveType $p): string => $p->getName(), PhpPrimitiveType::cases());
+        sort($actual);
+        sort($expected);
+        self::assertSame($expected, $actual);
+
+        foreach (PhpPrimitiveType::cases() as $primitive) {
+            self::assertSame([], $primitive->getErasure(), $primitive->getName() . ' must erase to []');
+        }
+
+        // Only `null` and `mixed` are nullable.
+        self::assertTrue(PhpPrimitiveType::NULL->isNullable());
+        self::assertTrue(PhpPrimitiveType::MIXED->isNullable());
+        foreach (PhpPrimitiveType::cases() as $primitive) {
+            if ($primitive === PhpPrimitiveType::NULL || $primitive === PhpPrimitiveType::MIXED) {
+                continue;
+            }
+            self::assertFalse($primitive->isNullable(), $primitive->getName() . ' must not be nullable');
+        }
+    }
+
     public function test_self_type_does_not_resolve_to_a_class(): void
     {
         self::assertSame('self', PhpSelfType::SELF->getName());

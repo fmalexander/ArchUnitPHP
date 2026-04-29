@@ -185,6 +185,25 @@ final class PhpAccessTest extends TestCase
         self::assertTrue($access->isUnresolved());
     }
 
+    public function test_class_level_access_origin_is_null(): void
+    {
+        // Inheritance, trait-use, class-level attributes are class-level edges:
+        // getOrigin() must return null (no enclosing method) even though
+        // getOriginOwner() returns the class.
+        $owner = $this->makeOwner();
+
+        $inherit = new PhpInheritance($owner, new PhpClassTarget(null, 'External\\Base'), new SourceCodeLocation('/A.php', 1), isImplements: false);
+        $traitUse = new PhpTraitUse($owner, new PhpClassTarget(null, 'External\\T'), new SourceCodeLocation('/A.php', 2));
+        $classAttr = new PhpAttributeUsage($owner, null, new PhpClassTarget(null, 'External\\Attr'), new SourceCodeLocation('/A.php', 3));
+
+        self::assertNull($inherit->getOrigin());
+        self::assertNull($traitUse->getOrigin());
+        self::assertNull($classAttr->getOrigin());
+        self::assertSame($owner, $inherit->getOriginOwner());
+        self::assertSame($owner, $traitUse->getOriginOwner());
+        self::assertSame($owner, $classAttr->getOriginOwner());
+    }
+
     public function test_lambda_flag_propagates(): void
     {
         $owner = $this->makeOwner();

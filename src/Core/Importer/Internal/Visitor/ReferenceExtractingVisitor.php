@@ -29,6 +29,24 @@ use PHPStan\PhpDocParser\Ast\Type\TypeNode;
  * - No flow analysis (`$x = new Foo(); $x->m()` does not resolve).
  * - No traversal into property-hook bodies (PHP 8.4 hooks are surfaced as
  *   data on `PhpProperty`; their bodies are deferred to Phase B+).
+ * - Receiver chains past depth 1 are not resolved: `$this->a->b->m()` returns
+ *   an unresolved record on the `m()` call even when `a` and `b`'s declared
+ *   types are statically known.
+ *
+ * **Dynamic dispatch — explicit unresolvable contract.** PHP supports several
+ * constructs whose target cannot be determined statically without inference
+ * we deliberately do not perform. The visitor's contract is to never silently
+ * guess; instead it emits records that downstream consumers can recognize:
+ * - `$this->{$name}()` / `$obj->$method()` / `Foo::$method()` — emits a
+ *   `METHOD_CALL` record with `targetName = null` and `isDynamic = true`.
+ * - `instanceof $var` — emits no record (the class reference doesn't exist).
+ * - `new $className()` — emits an `INSTANTIATION` record with
+ *   `targetOwnerFqcn = null`, `targetName = '__construct'`, `isDynamic = true`.
+ * - `throw $existing` (no `new`) — emits no `THROW` record; the upstream
+ *   `TYPE_REFERENCE` for `$existing`'s declared type covers the dependency.
+ * - `($closure)()` / `($arr['fn'])()` — not method calls, no record emitted.
+ * - Nullsafe `$x?->m()` is treated identically to `$x->m()`. Phase B may
+ *   surface a separate flag if rules need to discriminate.
  *
  * **What we emit.** One `RawAccessRecord` per syntactic access. Records are
  * grouped per declared class-like into `RawClassFile` instances, retrievable
@@ -91,18 +109,21 @@ final class ReferenceExtractingVisitor extends NodeVisitorAbstract
     public function enterNode(Node $node)
     {
         // ---------- write-context propagation (must run before per-node handlers) ----------
+        // For `$obj->p[$i] = $v`, $node->var is an ArrayDimFetch wrapping the
+        // PropertyFetch we actually want to mark. Walk past ArrayDimFetch only —
+        // not PropertyFetch (because `$obj->a->b = 1` writes `b`, not `a`).
         if ($node instanceof Node\Expr\Assign
             || $node instanceof Node\Expr\AssignOp
             || $node instanceof Node\Expr\AssignRef
         ) {
-            $this->writeLhsNodeIds[spl_object_id($node->var)] = true;
+            $this->markWriteTarget($node->var);
         }
         if ($node instanceof Node\Expr\PreInc
             || $node instanceof Node\Expr\PreDec
             || $node instanceof Node\Expr\PostInc
             || $node instanceof Node\Expr\PostDec
         ) {
-            $this->writeLhsNodeIds[spl_object_id($node->var)] = true;
+            $this->markWriteTarget($node->var);
         }
 
         // ---------- class-like scope ----------
@@ -1016,6 +1037,14 @@ final class ReferenceExtractingVisitor extends NodeVisitorAbstract
     }
 
     // --------------------------------------------------------------- helpers
+
+    private function markWriteTarget(Node\Expr $lhs): void
+    {
+        while ($lhs instanceof Node\Expr\ArrayDimFetch) {
+            $lhs = $lhs->var;
+        }
+        $this->writeLhsNodeIds[spl_object_id($lhs)] = true;
+    }
 
     private function emitClassLevel(PhpAccessKind $kind, string $targetFqcn, int $line): void
     {

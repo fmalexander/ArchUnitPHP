@@ -72,6 +72,28 @@ At the start of every session:
   - **Re-estimated from 2 to 3 sessions** during phase-A planning. The access visitor is the irreducible large piece and warrants its own session boundary.
   - Session-scoped plan: `~/.claude/plans/make-a-detailed-implementation-replicated-shore.md`.
   - **Run static analysis with `vendor/bin/phpstan analyse --memory-limit=512M`** — the default 128M is insufficient for this codebase.
+  - **Checkpoint 1 reviews ran 2026-04-28.** Three parallel reviews (domain coverage / visitor correctness / test parity). Fixes landed before Phase B starts:
+    - 🔴 Bug fix: `ReferenceExtractingVisitor` now walks past `ArrayDimFetch` on assignment LHS — `$this->buckets[$i] = $v` correctly emits `PROPERTY_WRITE`.
+    - 🔴 New methods: `PhpClassLike::getTransitiveDependenciesFromSelf()`, `PhpClass::getAllSubclasses()` + `getClassHierarchy()`, `PhpInterface::getAllImplementors()`, `PhpTrait::getAllUsers()`.
+    - 🔴 New strategy.md-mandated tests: trait `as`/`insteadof`/trait-on-trait, DNF type tree, intersection-in-param, `PhpClass`-level direct-dependency tests for property/method-signature types.
+    - Visitor docblock now explicitly documents the dynamic-dispatch unresolvable contract; dead `ResolverContext::resolveStatic()` removed; anonymous-class drop in `ClassFileImporter` has an explanatory comment.
+    - Pre-Phase-B prep landed: `PhpClasses::classesInNamespace()` + `getNamespaces()` (option (a) for the `JavaPackage` analogue), `PhpParameter::getOwner()` + `getIndex()`, `Dependency::equals()` + `hashKey()`.
+    - 290 PHPUnit tests, 910+ assertions; PHPStan max + Psalm level 1 clean.
+  - **Phase B prep — deferred items (pick up at Phase B kickoff).** These are not blockers but should be on the table when Phase B's plan-mode session starts. None of them re-litigate Checkpoint 1's verdict.
+    - **`PhpType::getAllInvolvedRawTypes()`** — Java publishes this on `JavaType`; PHP's `PhpMember`-level walk produces the same answer today. Method shape can land trivially (default = `getErasure()` for leaves; recurse into union/intersection/nullable). Full payoff requires `DocblockTypeExtractor` to preserve generic-argument structure (`array<Foo>` → `Foo` as a `PhpType` node) — a deeper visitor change. Recommendation: add the method shape early in Phase B; defer the visitor change until a rule motivates it.
+    - **Per-member `getAccessesToSelf()`** on `PhpProperty`/`PhpConstant`/`PhpEnumCase`/`PhpMethod`. DSL needs `properties().that().areAccessedBy(...)`. Add alongside the predicate that consumes it (~30 LOC, filter on owner's `accessesToSelf` by target name).
+    - **PSR-3 logger plumbing for parse-failure traces.** `ClassFileParser::parse()` and `DocblockTypeExtractor::parse()` swallow `Throwable` silently. Thread an opt-in `?LoggerInterface` through `ClassFileImporter` → `ClassFileParser` → `DocblockTypeExtractor`. Default: `NullLogger`. Cheap to add when the first DSL rule lands; matters when Phase B users hit "why isn't my rule firing?"
+    - **`PhpClassType::getName()` canonicalization.** Always prepends `\\` today (returns `\Foo\Bar`); inconsistent with `PhpClassLike::getFullName()` which strips the leading `\\` via `ltrim()`. Pick a canonical form for FQCN-as-string outputs in Phase B; the `\\` belongs only in `__toString()` for source-text round-trip.
+    - **`isMetaAnnotatedWith()`** (annotations-on-annotations) — walk attributes-of-attributes, plus a visited set for safety. Add with the attribute-predicate DSL.
+    - **Multi-attribute-of-same-type semantics.** PHP attributes are repeatable by default. Phase B's `annotatedWith(SomeAttr::class)` should match if *any* repeated occurrence matches. Document + add a test fixture with a doubly-applied attribute.
+    - **Two visitor tests still missing**: `test_dynamic_static_method_name_is_dynamic` (`Foo::$method()`); `test_chained_property_fetch_past_first_hop_is_unresolved`. Both <15 LOC; pin behavior we already have.
+    - **Inheritance/trait-use `receiverExpression` normalization** (cosmetic — `getDescription()` strings differ for FQN-with-leading-slash vs `use`-resolved sources). Fix when convenient.
+  - **Phase D-or-later items (track only).**
+    - **`static::` late-binding distinction** — surface `wasLateStatic` flag on `RawAccessRecord` only when a Phase D rule motivates it (e.g., "no `static::`"). `ResolverContext::resolveStatic()` is gone; `static::` collapses to `self::` for now.
+    - **Anonymous-class accesses** — visitor produces `RawClassFile`s for them, but `better-reflection`'s filesystem walk doesn't enumerate anonymous classes, so `ClassFileImporter::bindRawAccessRecords` drops them. Phase B importer extension; only worth the work if anonymous-class architecture rules become meaningful.
+    - **Union-typed receivers** — `private Foo|Bar $svc; $this->svc->m()` produces no useful access edge. Two-record-per-arm extension is feasible but needs DSL design (any-arm-pass vs all-arms-pass) before wiring.
+    - **Multi-hop chained property access** — `$this->a->b->m()` is unresolvable past hop 1 (documented in visitor docblock). A small flow-resolution pass — each hop's declared return type pins the next receiver — would unlock real-world Symfony/Laravel codebases. Phase B-late or Phase D.
+    - **PSR-0 / classmap autoloader** — only PSR-4 is exercised today. Add fixtures + tests when motivated; the strategy.md test-strategy section calls these out as required eventually.
 - **Phase B — DSL core:** ⬜ not started.
 - **Phase C — PHPUnit integration:** ⬜ not started.
 - **Phase D — library rules (MVP slice):** ⬜ not started.

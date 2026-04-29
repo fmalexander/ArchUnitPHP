@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArchUnitPhp\Tests\Unit\Core\Domain\Type;
 
 use ArchUnitPhp\Core\Domain\Type\PhpClassType;
+use ArchUnitPhp\Core\Domain\Type\PhpIntersectionType;
 use ArchUnitPhp\Core\Domain\Type\PhpPrimitiveType;
 use ArchUnitPhp\Core\Domain\Type\PhpUnionType;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -58,5 +59,32 @@ final class PhpUnionTypeTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         new PhpUnionType([PhpPrimitiveType::INT]);
+    }
+
+    public function test_dnf_union_of_intersections(): void
+    {
+        // PHP 8.4 DNF: `(Countable&Stringable)|(Iterator&Stringable)`
+        $left = new PhpIntersectionType([new PhpClassType('Countable'), new PhpClassType('Stringable')]);
+        $right = new PhpIntersectionType([new PhpClassType('Iterator'), new PhpClassType('Stringable')]);
+        $type = new PhpUnionType([$left, $right]);
+
+        // Members preserve their PhpIntersectionType identity (only nested unions
+        // are flattened, intersections are not).
+        self::assertCount(2, $type->getMembers());
+        self::assertInstanceOf(PhpIntersectionType::class, $type->getMembers()[0]);
+        self::assertInstanceOf(PhpIntersectionType::class, $type->getMembers()[1]);
+        self::assertSame('\\Countable&\\Stringable|\\Iterator&\\Stringable', $type->getName());
+        // Erasure dedupes shared class members.
+        self::assertSame(['Countable', 'Stringable', 'Iterator'], $type->getErasure());
+    }
+
+    public function test_dnf_union_with_intersection_and_null(): void
+    {
+        // `(A&B)|null` — common nullable-DNF shape.
+        $intersection = new PhpIntersectionType([new PhpClassType('Countable'), new PhpClassType('Stringable')]);
+        $type = new PhpUnionType([$intersection, PhpPrimitiveType::NULL]);
+
+        self::assertTrue($type->isNullable());
+        self::assertSame('\\Countable&\\Stringable|null', $type->getName());
     }
 }

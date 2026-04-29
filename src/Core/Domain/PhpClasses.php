@@ -80,6 +80,53 @@ final class PhpClasses implements DescribedIterable, \Countable
         return new self($filtered, $this->description . ' ' . $description);
     }
 
+    /**
+     * The classes whose namespace is exactly the given namespace, or — when
+     * `$includeSubnamespaces` is true — whose namespace is contained within it.
+     * The returned collection inherits a description that reflects the slice
+     * (`classes in namespace Foo\Bar` / `classes in namespace tree Foo\Bar`).
+     *
+     * Phase D's layered/onion/Slices architectures consume this; Phase B's
+     * `resideInNamespace(...)` predicate is implemented on top of it.
+     */
+    public function classesInNamespace(PhpNamespace|string $namespace, bool $includeSubnamespaces = false): self
+    {
+        $target = $namespace instanceof PhpNamespace ? $namespace : new PhpNamespace($namespace);
+        $filtered = [];
+        foreach ($this->byFqcn as $class) {
+            $classNs = $class->getNamespace()->getName();
+            $matches = $includeSubnamespaces
+                ? $target->contains($classNs)
+                : $classNs === $target->getName();
+            if ($matches) {
+                $filtered[] = $class;
+            }
+        }
+        $description = $includeSubnamespaces
+            ? sprintf('in namespace tree %s', $target->getName())
+            : sprintf('in namespace %s', $target->getName());
+        return new self($filtered, $this->description . ' ' . $description);
+    }
+
+    /**
+     * Distinct namespaces of all classes in this collection, deduplicated and
+     * sorted lexicographically. The root (global) namespace appears as
+     * `PhpNamespace::root()` if any classes live in the global namespace.
+     *
+     * @return list<PhpNamespace>
+     */
+    public function getNamespaces(): array
+    {
+        $seen = [];
+        foreach ($this->byFqcn as $class) {
+            $name = $class->getNamespace()->getName();
+            $seen[$name] = true;
+        }
+        $names = array_keys($seen);
+        sort($names);
+        return array_map(static fn (string $n): PhpNamespace => new PhpNamespace($n), $names);
+    }
+
     #[\Override]
     public function count(): int
     {

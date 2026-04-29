@@ -59,6 +59,52 @@ final class PhpTraitTest extends TestCase
         self::assertSame([$consumer], $trait->getUsers());
     }
 
+    public function test_trait_on_trait_via_used_traits_collection(): void
+    {
+        // Phase A models the structural edge; method-resolution semantics are
+        // Phase B/D.  A trait that `use`s another trait must expose both via
+        // `getUsedTraits()` and `getUsedTraitNames()`.
+        $base = $this->makeTrait('App\\Base');
+        $derived = new PhpTrait(
+            'App\\Derived',
+            [],
+            [],
+            new SourceCodeLocation('/Derived.php'),
+            null,
+            [$base],
+            ['App\\Base'],
+        );
+
+        self::assertSame([$base], $derived->getUsedTraits());
+        self::assertSame(['App\\Base'], $derived->getUsedTraitNames());
+    }
+
+    public function test_users_includes_class_after_binding_for_real_consumer(): void
+    {
+        $trait = $this->makeTrait('App\\T');
+        $consumerA = new PhpClass('App\\A', [], [], new SourceCodeLocation('/A.php'), null, null, [], [$trait]);
+        $consumerB = new PhpClass('App\\B', [], [], new SourceCodeLocation('/B.php'), null, null, [], [$trait]);
+        $trait->_bindUsers([$consumerA, $consumerB]);
+
+        self::assertSame([$consumerA, $consumerB], $trait->getUsers());
+    }
+
+    public function test_get_all_users_walks_subclasses_and_using_traits(): void
+    {
+        $base = $this->makeTrait('App\\Base');
+        $consumerTrait = new PhpTrait('App\\ConsumerTrait', [], [], new SourceCodeLocation('/CT.php'), null, [$base], ['App\\Base']);
+        $consumerClass = new PhpClass('App\\Consumer', [], [], new SourceCodeLocation('/C.php'), null, null, [], [$base], null, [], ['App\\Base']);
+        $sub = new PhpClass('App\\Sub', [], [], new SourceCodeLocation('/S.php'), null, $consumerClass, [], [], 'App\\Consumer');
+
+        $base->_bindUsers([$consumerTrait, $consumerClass]);
+        $consumerClass->_bindSubclasses([$sub]);
+
+        $all = $base->getAllUsers();
+        $names = array_map(static fn ($u) => $u->getFullName(), $all);
+        sort($names);
+        self::assertSame(['App\\Consumer', 'App\\ConsumerTrait', 'App\\Sub'], $names);
+    }
+
     public function test_abstract_methods_filter(): void
     {
         $trait = $this->makeTrait('App\\T');

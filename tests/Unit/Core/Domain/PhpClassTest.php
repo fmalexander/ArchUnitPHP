@@ -178,6 +178,71 @@ final class PhpClassTest extends TestCase
         self::assertSame([$sub], $class->getSubclasses());
     }
 
+    public function test_get_all_subclasses_walks_transitively(): void
+    {
+        $base = $this->makeClass('App\\Base');
+        $child = new PhpClass('App\\Child', [], [], new SourceCodeLocation('/Child.php'), null, $base, [], [], 'App\\Base');
+        $grandchild = new PhpClass('App\\Grand', [], [], new SourceCodeLocation('/Grand.php'), null, $child, [], [], 'App\\Child');
+        $base->_bindSubclasses([$child]);
+        $child->_bindSubclasses([$grandchild]);
+
+        $names = array_map(static fn ($c) => $c->getFullName(), $base->getAllSubclasses());
+        sort($names);
+        self::assertSame(['App\\Child', 'App\\Grand'], $names);
+    }
+
+    public function test_get_class_hierarchy_starts_with_self(): void
+    {
+        $grandparent = $this->makeClass('App\\GP');
+        $parent = new PhpClass('App\\P', [], [], new SourceCodeLocation('/P.php'), null, $grandparent, [], [], 'App\\GP');
+        $child = new PhpClass('App\\C', [], [], new SourceCodeLocation('/C.php'), null, $parent, [], [], 'App\\P');
+
+        $hierarchy = array_map(static fn ($c) => $c->getFullName(), $child->getClassHierarchy());
+        self::assertSame(['App\\C', 'App\\P', 'App\\GP'], $hierarchy);
+    }
+
+    public function test_constructor_appears_in_methods_list(): void
+    {
+        $class = $this->makeClass('Foo');
+        $ctor = $this->makeMethod($class, '__construct');
+        $regular = $this->makeMethod($class, 'do');
+        $class->_bindMembers([$ctor, $regular]);
+
+        self::assertContains($ctor, $class->getMethods());
+        self::assertContains($regular, $class->getMethods());
+    }
+
+    public function test_promoted_constructor_property_appears_in_properties(): void
+    {
+        $class = $this->makeClass('Foo');
+        $promoted = new PhpProperty(
+            'value',
+            $class,
+            PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            new PhpClassType('App\\Service'),
+            hasDefault: false,
+            defaultLiteral: null,
+            isPromoted: true,
+        );
+        $class->_bindMembers([$promoted]);
+
+        self::assertSame([$promoted], $class->getProperties());
+        self::assertTrue($class->getProperties()[0]->isPromoted());
+    }
+
+    public function test_subclasses_listed_after_binding(): void
+    {
+        $parent = $this->makeClass('App\\Parent');
+        $childA = new PhpClass('App\\ChildA', [], [], new SourceCodeLocation('/A.php'), null, $parent, [], [], 'App\\Parent');
+        $childB = new PhpClass('App\\ChildB', [], [], new SourceCodeLocation('/B.php'), null, $parent, [], [], 'App\\Parent');
+        $parent->_bindSubclasses([$childA, $childB]);
+
+        self::assertSame([$childA, $childB], $parent->getSubclasses());
+    }
+
     /**
      * @param list<PhpModifier> $modifiers
      * @param list<PhpAttribute> $attributes

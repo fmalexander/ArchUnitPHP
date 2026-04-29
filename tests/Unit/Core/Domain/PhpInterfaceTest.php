@@ -57,6 +57,57 @@ final class PhpInterfaceTest extends TestCase
         self::assertSame([$impl], $iface->getImplementors());
     }
 
+    public function test_extended_interfaces_preserve_declaration_order(): void
+    {
+        $a = $this->makeInterface('App\\A');
+        $b = $this->makeInterface('App\\B');
+        $c = $this->makeInterface('App\\C');
+        $derived = new PhpInterface(
+            'App\\Derived',
+            [],
+            [],
+            new SourceCodeLocation('/Derived.php'),
+            null,
+            [$a, $b, $c],
+            ['App\\A', 'App\\B', 'App\\C'],
+        );
+
+        self::assertSame([$a, $b, $c], $derived->getExtendedInterfaces());
+        self::assertSame(['App\\A', 'App\\B', 'App\\C'], $derived->getExtendedInterfaceNames());
+    }
+
+    public function test_implementors_includes_subinterfaces_after_binding(): void
+    {
+        $base = $this->makeInterface('App\\Base');
+        $sub = $this->makeInterface('App\\Sub', [$base]);
+        $impl = new PhpClass('App\\Impl', [], [], new SourceCodeLocation('/Impl.php'), null, null, [$sub], []);
+
+        // ClassGraphCreator binds sub-interfaces alongside concrete implementors —
+        // mirror that wiring here.
+        $base->_bindImplementors([$sub, $impl]);
+
+        $names = array_map(static fn ($x) => $x->getFullName(), $base->getImplementors());
+        self::assertContains('App\\Sub', $names);
+        self::assertContains('App\\Impl', $names);
+    }
+
+    public function test_get_all_implementors_walks_subinterfaces_and_subclasses(): void
+    {
+        $base = $this->makeInterface('App\\Base');
+        $sub = $this->makeInterface('App\\Sub', [$base]);
+        $implA = new PhpClass('App\\A', [], [], new SourceCodeLocation('/A.php'), null, null, [$base], []);
+        $subA = new PhpClass('App\\SubA', [], [], new SourceCodeLocation('/SA.php'), null, $implA, [], [], 'App\\A');
+        $implB = new PhpClass('App\\B', [], [], new SourceCodeLocation('/B.php'), null, null, [$sub], []);
+
+        $base->_bindImplementors([$sub, $implA]);
+        $sub->_bindImplementors([$implB]);
+        $implA->_bindSubclasses([$subA]);
+
+        $names = array_map(static fn ($x) => $x->getFullName(), $base->getAllImplementors());
+        sort($names);
+        self::assertSame(['App\\A', 'App\\B', 'App\\Sub', 'App\\SubA'], $names);
+    }
+
     /**
      * @param list<PhpInterface> $extends
      */

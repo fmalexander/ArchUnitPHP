@@ -268,6 +268,94 @@ final class ClassFileImporterAccessesTest extends TestCase
         self::assertSame(0, $countDocblocks($classesWithout));
     }
 
+    public function test_multiple_accesses_from_same_method_are_distinct_records(): void
+    {
+        // `callsAndAccesses` makes several calls to Target::callee, Target::staticCallee,
+        // and accesses Target's properties/constants. Each is a distinct access record.
+        $origin = $this->import()->get(self::ORIGIN_FQCN);
+        $caller = $origin->getMethod('callsAndAccesses');
+        $accesses = $caller->getAccessesFromSelf();
+
+        // Group by (kind, target name) — duplicates would collapse, but shouldn't.
+        $methodCalls = array_filter(
+            $accesses,
+            static fn (PhpAccess $a) => $a instanceof PhpMethodCall && $a->getTarget()->getName() === 'callee',
+        );
+        $constants = array_filter(
+            $accesses,
+            static fn (PhpAccess $a) => $a instanceof PhpConstantAccess,
+        );
+
+        self::assertGreaterThanOrEqual(1, count($methodCalls));
+        self::assertGreaterThanOrEqual(1, count($constants));
+        // The total number of accesses in this single method is many.
+        self::assertGreaterThan(5, count($accesses));
+    }
+
+    public function test_direct_dependencies_from_self_includes_property_type(): void
+    {
+        // Origin has `public Target $target;` — the property type should
+        // produce a Dependency from Origin to Target.
+        $origin = $this->import()->get(self::ORIGIN_FQCN);
+        $deps = $origin->getDirectDependenciesFromSelf();
+        $targetDeps = array_values(array_filter(
+            $deps,
+            static fn ($d) => $d->getTargetClass()->getFullName() === self::TARGET_FQCN,
+        ));
+        self::assertNotEmpty($targetDeps);
+        // At least one should be a property-type-derived signature reference.
+        $sigDescriptions = array_map(static fn ($d) => $d->getDescription(), $targetDeps);
+        self::assertNotEmpty(
+            array_filter($sigDescriptions, static fn (string $d) => str_contains($d, 'references type')),
+            'expected at least one signature TYPE_REFERENCE dependency from Origin to Target',
+        );
+    }
+
+    public function test_direct_dependencies_from_self_includes_method_signature_types(): void
+    {
+        // Origin's methods take Target as a parameter and return string. The
+        // Target parameter type should appear as a forward Dependency.
+        $origin = $this->import()->get(self::ORIGIN_FQCN);
+        $sigDeps = array_values(array_filter(
+            $origin->getDirectDependenciesFromSelf(),
+            static fn ($d) =>
+                $d->getTargetClass()->getFullName() === self::TARGET_FQCN
+                && str_contains($d->getDescription(), 'references type'),
+        ));
+        self::assertNotEmpty($sigDeps, 'expected Origin to have signature-type dependencies on Target');
+    }
+
+    public function test_get_direct_dependencies_does_not_walk_transitive_chain(): void
+    {
+        // Origin -> Target -> (Target's own deps). getDirectDependenciesFromSelf()
+        // must not include Target's onward dependencies.
+        $origin = $this->import()->get(self::ORIGIN_FQCN);
+        foreach ($origin->getDirectDependenciesFromSelf() as $dep) {
+            self::assertSame(self::ORIGIN_FQCN, $dep->getOriginClass()->getFullName(),
+                'every direct dependency must originate from Origin itself');
+        }
+    }
+
+    public function test_get_transitive_dependencies_from_self_walks_chain(): void
+    {
+        $origin = $this->import()->get(self::ORIGIN_FQCN);
+        $direct = $origin->getDirectDependenciesFromSelf();
+        $transitive = $origin->getTransitiveDependenciesFromSelf();
+        self::assertGreaterThanOrEqual(count($direct), count($transitive));
+        // Transitive must include direct.
+        foreach ($direct as $d) {
+            self::assertContains($d, $transitive);
+        }
+    }
+
+    public function test_direct_dependencies_have_no_self_references(): void
+    {
+        $origin = $this->import()->get(self::ORIGIN_FQCN);
+        foreach ($origin->getDirectDependenciesFromSelf() as $dep) {
+            self::assertNotSame(self::ORIGIN_FQCN, $dep->getTargetClass()->getFullName());
+        }
+    }
+
     public function test_subclass_implementor_user_reverse_links(): void
     {
         $classes = $this->import();

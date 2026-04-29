@@ -64,6 +64,39 @@ final class PhpTrait extends PhpClassLike
     }
 
     /**
+     * All transitive users of this trait — direct users, users of traits that
+     * use this one, and subclasses of any using class. Limited to the imported
+     * set; deduplicated by FQCN.
+     *
+     * @return list<PhpClassLike>
+     */
+    public function getAllUsers(): array
+    {
+        $result = [];
+        $stack = $this->users;
+        while ($stack !== []) {
+            $current = array_pop($stack);
+            if (isset($result[$current->fqcn])) {
+                continue;
+            }
+            $result[$current->fqcn] = $current;
+            if ($current instanceof self) {
+                foreach ($current->users as $user) {
+                    $stack[] = $user;
+                }
+            }
+            if ($current instanceof PhpClass) {
+                foreach ($current->getAllSubclasses() as $sub) {
+                    if (!isset($result[$sub->fqcn])) {
+                        $result[$sub->fqcn] = $sub;
+                    }
+                }
+            }
+        }
+        return array_values($result);
+    }
+
+    /**
      * @return list<PhpMethod>
      */
     public function getAbstractMethods(): array

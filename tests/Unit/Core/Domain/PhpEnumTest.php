@@ -86,6 +86,58 @@ final class PhpEnumTest extends TestCase
         self::assertSame([$iface], $enum->getImplementedInterfaces());
     }
 
+    public function test_enum_implementing_multiple_interfaces(): void
+    {
+        $a = new PhpInterface('App\\HasLabel', [], [], new SourceCodeLocation('/HasLabel.php'), null, []);
+        $b = new PhpInterface('App\\Renderable', [], [], new SourceCodeLocation('/Renderable.php'), null, []);
+        $enum = new PhpEnum(
+            'App\\Color',
+            [],
+            [],
+            new SourceCodeLocation('/Color.php'),
+            null,
+            [$a, $b],
+            null,
+            ['App\\HasLabel', 'App\\Renderable'],
+        );
+
+        self::assertSame([$a, $b], $enum->getImplementedInterfaces());
+        self::assertSame(['App\\HasLabel', 'App\\Renderable'], $enum->implementedInterfaceNames);
+    }
+
+    public function test_enum_with_methods_and_constants(): void
+    {
+        // Enums can declare methods and `const` members like any class-like.
+        // The domain model treats them uniformly through PhpClassLike.
+        $enum = $this->makeEnum('App\\Color', PhpPrimitiveType::STRING);
+        $case = new PhpEnumCase('RED', $enum, [], new SourceCodeLocation('/Color.php', 1), 'red');
+        $method = new \ArchUnitPhp\Core\Domain\PhpMethod(
+            'label',
+            $enum,
+            \ArchUnitPhp\Core\Domain\PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Color.php', 5),
+            [],
+            PhpPrimitiveType::STRING,
+        );
+        $constant = new \ArchUnitPhp\Core\Domain\PhpConstant(
+            'DEFAULT',
+            $enum,
+            \ArchUnitPhp\Core\Domain\PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Color.php', 10),
+            PhpPrimitiveType::STRING,
+            "'red'",
+        );
+        $enum->_bindMembers([$case, $method, $constant]);
+
+        self::assertSame([$case], $enum->getCases());
+        self::assertSame([$method], $enum->getMethods());
+        self::assertSame([$constant], $enum->getConstants());
+    }
+
     private function makeEnum(string $fqcn, ?PhpPrimitiveType $backingType = null): PhpEnum
     {
         return new PhpEnum(

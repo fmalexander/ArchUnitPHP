@@ -144,6 +144,67 @@ final class ReferenceExtractingVisitorTest extends TestCase
         self::assertNull($traitUse[0]->originMember);
     }
 
+    public function test_trait_use_with_alias_still_emits_trait_use_record(): void
+    {
+        // PHP `use T { foo as bar; }` adapts the imported method but doesn't
+        // change the underlying trait-use edge. Phase A captures the edge;
+        // resolution semantics (which name resolves to which method) are
+        // deferred to Phase B/D.
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Polite;
+        class Greeter {
+            use Polite {
+                greet as politeGreet;
+            }
+        }
+        PHP;
+
+        $traitUse = $this->withKind($this->recordsOf($this->visit($source), 'App\\Greeter'), PhpAccessKind::TRAIT_USE);
+        self::assertCount(1, $traitUse);
+        self::assertSame('App\\Polite', $traitUse[0]->targetOwnerFqcn);
+    }
+
+    public function test_trait_use_with_insteadof_emits_record_for_each_trait(): void
+    {
+        // `use T1, T2 { T1::foo insteadof T2; }` records *both* traits as used.
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Polite;
+        use App\Rude;
+        class Greeter {
+            use Polite, Rude {
+                Polite::greet insteadof Rude;
+                Rude::greet as rudeGreet;
+            }
+        }
+        PHP;
+
+        $traitUse = $this->withKind($this->recordsOf($this->visit($source), 'App\\Greeter'), PhpAccessKind::TRAIT_USE);
+        $targets = array_map(static fn ($r) => $r->targetOwnerFqcn, $traitUse);
+        self::assertContains('App\\Polite', $targets);
+        self::assertContains('App\\Rude', $targets);
+        self::assertCount(2, $traitUse);
+    }
+
+    public function test_trait_using_another_trait_emits_trait_use_in_consumer_trait(): void
+    {
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Polite;
+        trait FormalGreeter {
+            use Polite;
+        }
+        PHP;
+
+        $traitUse = $this->withKind($this->recordsOf($this->visit($source), 'App\\FormalGreeter'), PhpAccessKind::TRAIT_USE);
+        self::assertCount(1, $traitUse);
+        self::assertSame('App\\Polite', $traitUse[0]->targetOwnerFqcn);
+    }
+
     public function test_class_attribute_emits_attribute_usage(): void
     {
         $source = <<<'PHP'
@@ -419,6 +480,46 @@ final class ReferenceExtractingVisitorTest extends TestCase
         self::assertSame('svc', $writes[0]->targetName);
     }
 
+    public function test_property_write_through_array_dim_fetch_is_write(): void
+    {
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        class Counter {
+            /** @var array<int,int> */
+            private array $buckets = [];
+            public function inc(int $i): void {
+                $this->buckets[$i] = ($this->buckets[$i] ?? 0) + 1;
+            }
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Counter');
+        $writes = $this->withKind($records, PhpAccessKind::PROPERTY_WRITE);
+        self::assertCount(1, $writes, 'expected exactly one PROPERTY_WRITE for $this->buckets[$i] = ...');
+        self::assertSame('buckets', $writes[0]->targetName);
+    }
+
+    public function test_property_write_through_nested_array_dim_fetch_is_write(): void
+    {
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        class Grid {
+            /** @var array<int,array<int,int>> */
+            private array $cells = [];
+            public function set(int $r, int $c, int $v): void {
+                $this->cells[$r][$c] = $v;
+            }
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Grid');
+        $writes = $this->withKind($records, PhpAccessKind::PROPERTY_WRITE);
+        self::assertCount(1, $writes);
+        self::assertSame('cells', $writes[0]->targetName);
+    }
+
     public function test_static_property_access(): void
     {
         $source = <<<'PHP'
@@ -536,6 +637,73 @@ final class ReferenceExtractingVisitorTest extends TestCase
         $owners = array_map(static fn (RawAccessRecord $r): ?string => $r->targetOwnerFqcn, $sigs);
         self::assertContains('App\\Other\\In', $owners);
         self::assertContains('App\\Other\\Out', $owners);
+    }
+
+    public function test_intersection_type_in_property_signature_emits_distinct_records_per_member(): void
+    {
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Iface\Countable;
+        use App\Iface\Stringable;
+        class Box {
+            private Countable&Stringable $value;
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Box');
+        $sigs = array_values(array_filter(
+            $this->withKind($records, PhpAccessKind::TYPE_REFERENCE_SIGNATURE),
+            static fn (RawAccessRecord $r): bool =>
+                $r->targetOwnerFqcn === 'App\\Iface\\Countable' || $r->targetOwnerFqcn === 'App\\Iface\\Stringable',
+        ));
+        $owners = array_map(static fn (RawAccessRecord $r): ?string => $r->targetOwnerFqcn, $sigs);
+        self::assertContains('App\\Iface\\Countable', $owners);
+        self::assertContains('App\\Iface\\Stringable', $owners);
+    }
+
+    public function test_intersection_type_in_method_param_emits_distinct_records_per_member(): void
+    {
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Iface\Countable;
+        use App\Iface\Stringable;
+        class Box {
+            public function f(Countable&Stringable $arg): void {}
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Box');
+        $owners = array_map(
+            static fn (RawAccessRecord $r): ?string => $r->targetOwnerFqcn,
+            $this->withKind($records, PhpAccessKind::TYPE_REFERENCE_SIGNATURE),
+        );
+        self::assertContains('App\\Iface\\Countable', $owners);
+        self::assertContains('App\\Iface\\Stringable', $owners);
+    }
+
+    public function test_dnf_type_in_param_emits_distinct_records_per_arm(): void
+    {
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Iface\Countable;
+        use App\Iface\Stringable;
+        use App\Iface\Iterator;
+        class Box {
+            public function f((Countable&Stringable)|(Iterator&Stringable) $arg): void {}
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Box');
+        $owners = array_unique(array_map(
+            static fn (RawAccessRecord $r): ?string => $r->targetOwnerFqcn,
+            $this->withKind($records, PhpAccessKind::TYPE_REFERENCE_SIGNATURE),
+        ));
+        self::assertContains('App\\Iface\\Countable', $owners);
+        self::assertContains('App\\Iface\\Stringable', $owners);
+        self::assertContains('App\\Iface\\Iterator', $owners);
     }
 
     public function test_property_signature_type_emits_type_reference_signature(): void

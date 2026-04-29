@@ -117,9 +117,82 @@ final class PhpMethodTest extends TestCase
             new PhpClassType('Result'),
         );
 
-        self::assertSame([$param1, $param2], $method->getParameters());
+        // PhpMethod rebuilds parameters with owner+index set; identity is not
+        // preserved across the constructor call. Compare names instead.
+        $rebuilt = $method->getParameters();
+        self::assertCount(2, $rebuilt);
+        self::assertSame($param1->name, $rebuilt[0]->name);
+        self::assertSame($param2->name, $rebuilt[1]->name);
         self::assertSame([PhpPrimitiveType::STRING, PhpPrimitiveType::INT], $method->getParameterTypes());
         self::assertSame('App\\Foo::process(string, int)', $method->getFullName());
+    }
+
+    public function test_parameters_carry_owner_and_index_back_pointer(): void
+    {
+        $owner = $this->makeOwner();
+        $first = new PhpParameter('a', PhpPrimitiveType::INT, false, null, false, false, []);
+        $second = new PhpParameter('b', PhpPrimitiveType::STRING, false, null, false, false, []);
+        $method = new PhpMethod(
+            'process',
+            $owner,
+            PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            [$first, $second],
+            PhpPrimitiveType::VOID,
+        );
+
+        $params = $method->getParameters();
+        self::assertCount(2, $params);
+        self::assertSame($method, $params[0]->getOwner());
+        self::assertSame($method, $params[1]->getOwner());
+        self::assertSame(0, $params[0]->getIndex());
+        self::assertSame(1, $params[1]->getIndex());
+    }
+
+    public function test_parameter_owner_is_null_when_constructed_standalone(): void
+    {
+        $param = new PhpParameter('x', PhpPrimitiveType::INT, false, null, false, false, []);
+        self::assertNull($param->getOwner());
+        self::assertSame(0, $param->getIndex());
+    }
+
+    public function test_method_signature_string_form(): void
+    {
+        $owner = $this->makeOwner();
+        $param = new PhpParameter('arg', new PhpClassType('App\\Service'), false, null, false, false, []);
+        $method = new PhpMethod(
+            'process',
+            $owner,
+            PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            [$param],
+            new PhpClassType('App\\Result'),
+        );
+
+        // Java JavaCodeUnit#getFullName ↔ PHP equivalent: "Owner::method(P1)"
+        self::assertSame('App\\Foo::process(\\App\\Service)', $method->getFullName());
+    }
+
+    public function test_throws_clause_collected(): void
+    {
+        $owner = $this->makeOwner();
+        $exception = new PhpClassType('App\\MyException');
+        $method = new PhpMethod(
+            'risky',
+            $owner,
+            PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 1),
+            [],
+            PhpPrimitiveType::VOID,
+            [$exception],
+        );
+        self::assertSame([$exception], $method->getThrowsDeclarations());
     }
 
     public function test_owner_back_pointer(): void

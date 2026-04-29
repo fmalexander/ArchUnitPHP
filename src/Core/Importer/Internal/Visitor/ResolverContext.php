@@ -126,13 +126,6 @@ final class ResolverContext
         return $this->currentClassFqcn;
     }
 
-    public function resolveStatic(): ?string
-    {
-        // Phase A models `static::` the same as `self::` — late static binding
-        // is a runtime concept the static graph cannot meaningfully resolve.
-        return $this->currentClassFqcn;
-    }
-
     public function resolveParent(): ?string
     {
         return $this->currentParentFqcn;

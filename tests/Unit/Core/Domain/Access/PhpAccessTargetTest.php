@@ -132,6 +132,36 @@ final class PhpAccessTargetTest extends TestCase
         self::assertNull($target->getReceiverExpression());
     }
 
+    public function test_constant_target_resolves_constant(): void
+    {
+        $owner = $this->makeClass();
+        $constant = new PhpConstant(
+            'C',
+            $owner,
+            PhpVisibility::PUBLIC,
+            [],
+            [],
+            new SourceCodeLocation('/Foo.php', 5),
+            PhpPrimitiveType::STRING,
+            "'value'",
+        );
+        $owner->_bindMembers([$constant]);
+
+        $target = new PhpConstantTarget('C', $owner, 'App\\Foo', 'App\\Foo::C', $constant);
+        self::assertSame($constant, $target->resolveMember());
+        self::assertSame($constant, $target->resolveConstant());
+        self::assertFalse($target->isUnresolved());
+        self::assertSame('App\\Foo', $target->getOwnerFqcn());
+    }
+
+    public function test_constant_target_with_external_owner_returns_null(): void
+    {
+        $target = new PhpConstantTarget('C', null, 'External\\Foo', 'External\\Foo::C', null);
+        self::assertNull($target->resolveMember());
+        self::assertNull($target->resolveConstant());
+        self::assertNull($target->getOwner());
+    }
+
     public function test_targets_default_description_uses_full_name(): void
     {
         $target = new PhpMethodTarget('m', null, 'X\\Y', 'X\\Y::m()', null);

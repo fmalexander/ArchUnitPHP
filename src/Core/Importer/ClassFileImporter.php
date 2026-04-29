@@ -161,6 +161,13 @@ final class ClassFileImporter
             foreach ($parser->parse($location->absolutePath, $ignoresDocblockTypes) as $rawClassFile) {
                 $fqcn = ltrim($rawClassFile->classFqcn, '\\');
                 if (!isset($built[$fqcn])) {
+                    // Records for FQCNs not in the imported set are dropped.
+                    // This includes synthesized `class@anonymous\…` FQCNs —
+                    // better-reflection's filesystem walk doesn't enumerate
+                    // anonymous classes, so they never make it into `$built`.
+                    // Phase B will introduce an importer extension that adds
+                    // them; until then anonymous-class accesses are invisible
+                    // by design (see CLAUDE.md, Phase A Session 3 deferrals).
                     continue;
                 }
                 $byFqcn[$fqcn] = array_merge($byFqcn[$fqcn] ?? [], $rawClassFile->accessRecords);
