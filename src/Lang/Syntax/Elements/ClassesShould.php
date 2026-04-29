@@ -208,4 +208,88 @@ interface ClassesShould
      * @param DescribedPredicate<PhpClassLike> $predicate
      */
     public function onlyHaveDependentClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    // ------------------------------------------------------------ access target conditions
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $predicate
+     */
+    public function accessTargetWhere(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * "access fields where <predicate-on-access>" — at least one
+     * field-shaped access (read or write) matches the predicate.
+     *
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $predicate
+     */
+    public function accessFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $predicate
+     */
+    public function getFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $predicate
+     */
+    public function setFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $predicate
+     */
+    public function callMethodWhere(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\Access\PhpAccess> $predicate
+     */
+    public function callConstructorWhere(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * "only access fields that <predicate-on-target-property>".
+     *
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpProperty> $predicate
+     */
+    public function onlyAccessFieldsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMethod> $predicate
+     */
+    public function callMethodsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMethod> $predicate
+     */
+    public function onlyCallMethodsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMethod> $predicate
+     */
+    public function callConstructorsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMethod> $predicate
+     */
+    public function onlyCallConstructorsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMethod> $predicate
+     */
+    public function callCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMethod> $predicate
+     */
+    public function onlyCallCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * @param DescribedPredicate<\ArchUnitPhp\Core\Domain\PhpMember> $predicate
+     */
+    public function onlyAccessMembersThat(DescribedPredicate $predicate): ClassesShouldConjunction;
+
+    /**
+     * Open the `onlyBeAccessed()` clause: subsequent
+     * `byClassesThat(...)`/`byMethodsThat(...)` narrows the predicate over the
+     * accessing side and returns a `ClassesShouldConjunction`.
+     */
+    public function onlyBeAccessed(): OnlyBeAccessedClause;
 }

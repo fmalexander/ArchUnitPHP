@@ -4,32 +4,52 @@ declare(strict_types=1);
 
 namespace ArchUnitPhp\Lang;
 
+use ArchUnitPhp\Lang\Internal\ConfigurationLoader;
+
 /**
  * Process-global configuration for the rule engine. Mirrors
  * `ArchConfiguration.java` minus Java-only system-property semantics.
  *
- * Phase B Session 1 ships a minimal singleton with a single property —
- * `archRule.failOnEmptyShould` — which controls whether rules whose `should()`
- * clause is evaluated against an empty input set count as violations. Phase B
- * Session 3 expands the loader to read `archunit.php` from disk and adds
- * env-var override support.
+ * Property values are sourced (in this order) from:
+ *
+ *   1. Built-in defaults (e.g. `archRule.failOnEmptyShould = true`).
+ *   2. The user's `archunit.php` config file, looked up via
+ *      `ConfigurationLoader::resolve()` (env var `ARCHUNIT_CONFIG` or a
+ *      `composer.json`-anchored upward walk from `getcwd()`).
+ *   3. `ARCHUNIT_<KEY>` environment-variable overrides, also folded in by the
+ *      loader.
+ *
+ * Test scopes can layer further overrides via `withConfiguration()`.
  */
 final class ArchConfiguration
 {
     private const FAIL_ON_EMPTY_SHOULD = 'archRule.failOnEmptyShould';
 
+    /** @var array<string, string> base defaults applied before any external config */
+    private const DEFAULTS = [
+        self::FAIL_ON_EMPTY_SHOULD => 'true',
+    ];
+
     private static ?self $instance = null;
 
     /** @var array<string, string> */
-    private array $properties = [
-        self::FAIL_ON_EMPTY_SHOULD => 'true',
-    ];
+    private array $properties;
 
     /** @var list<array<string, string>> stack of override snapshots */
     private array $stack = [];
 
     private function __construct()
     {
+        $this->properties = self::loadInitialProperties();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function loadInitialProperties(): array
+    {
+        $loaded = ConfigurationLoader::resolve();
+        return array_replace(self::DEFAULTS, $loaded);
     }
 
     public static function get(): self
@@ -65,6 +85,20 @@ final class ArchConfiguration
     public function setProperty(string $key, string $value): void
     {
         $this->properties[$key] = $value;
+    }
+
+    public function containsProperty(string $key): bool
+    {
+        return isset($this->properties[$key]);
+    }
+
+    /**
+     * Reload from `archunit.php` + env vars. Used after tests mutate the
+     * environment to re-read the live values.
+     */
+    public function reload(): void
+    {
+        $this->properties = self::loadInitialProperties();
     }
 
     public function archRuleFailOnEmptyShould(): bool

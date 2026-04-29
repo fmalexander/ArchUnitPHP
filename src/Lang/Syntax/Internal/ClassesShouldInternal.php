@@ -18,6 +18,7 @@ use ArchUnitPhp\Lang\Internal\DefaultArchRule;
 use ArchUnitPhp\Lang\Priority;
 use ArchUnitPhp\Lang\Syntax\Elements\ClassesShould;
 use ArchUnitPhp\Lang\Syntax\Elements\ClassesShouldConjunction;
+use ArchUnitPhp\Lang\Syntax\Elements\OnlyBeAccessedClause;
 
 /**
  * Concrete should-side builder for the classes subject. Acts as both
@@ -197,6 +198,25 @@ final class ClassesShouldInternal implements ClassesShould, ClassesShouldConjunc
             #[\Override] public function beAccessedByClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::beAccessedByClassesThat($predicate)); }
             #[\Override] public function onlyBeAccessedByClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyBeAccessedByClassesThat($predicate)); }
             #[\Override] public function onlyHaveDependentClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyHaveDependentClassesThat($predicate)); }
+            #[\Override] public function accessTargetWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::accessTargetWhere($predicate)); }
+            #[\Override] public function accessFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::accessFieldsWhere($predicate)); }
+            #[\Override] public function getFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::getFieldsWhere($predicate)); }
+            #[\Override] public function setFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::setFieldsWhere($predicate)); }
+            #[\Override] public function callMethodWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::callMethodWhere($predicate)); }
+            #[\Override] public function callConstructorWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::callConstructorWhere($predicate)); }
+            #[\Override] public function onlyAccessFieldsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyAccessFieldsThat($predicate)); }
+            #[\Override] public function callMethodsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::callMethodsThat($predicate)); }
+            #[\Override] public function onlyCallMethodsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyCallMethodsThat($predicate)); }
+            #[\Override] public function callConstructorsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::callConstructorsThat($predicate)); }
+            #[\Override] public function onlyCallConstructorsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyCallConstructorsThat($predicate)); }
+            #[\Override] public function callCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::callCodeUnitsThat($predicate)); }
+            #[\Override] public function onlyCallCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyCallCodeUnitsThat($predicate)); }
+            #[\Override] public function onlyAccessMembersThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyAccessMembersThat($predicate)); }
+            #[\Override]
+            public function onlyBeAccessed(): OnlyBeAccessedClause
+            {
+                throw new \LogicException('onlyBeAccessed() is not supported in orShould() chains; use onlyBeAccessedByClassesThat(predicate) directly.');
+            }
         };
     }
 
@@ -271,4 +291,25 @@ final class ClassesShouldInternal implements ClassesShould, ClassesShouldConjunc
     #[\Override] public function beAccessedByClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::beAccessedByClassesThat($predicate)); }
     #[\Override] public function onlyBeAccessedByClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyBeAccessedByClassesThat($predicate)); }
     #[\Override] public function onlyHaveDependentClassesThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyHaveDependentClassesThat($predicate)); }
+
+    #[\Override] public function accessTargetWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::accessTargetWhere($predicate)); }
+    #[\Override] public function accessFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::accessFieldsWhere($predicate)); }
+    #[\Override] public function getFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::getFieldsWhere($predicate)); }
+    #[\Override] public function setFieldsWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::setFieldsWhere($predicate)); }
+    #[\Override] public function callMethodWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::callMethodWhere($predicate)); }
+    #[\Override] public function callConstructorWhere(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::callConstructorWhere($predicate)); }
+    #[\Override] public function onlyAccessFieldsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyAccessFieldsThat($predicate)); }
+    #[\Override] public function callMethodsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::callMethodsThat($predicate)); }
+    #[\Override] public function onlyCallMethodsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyCallMethodsThat($predicate)); }
+    #[\Override] public function callConstructorsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::callConstructorsThat($predicate)); }
+    #[\Override] public function onlyCallConstructorsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyCallConstructorsThat($predicate)); }
+    #[\Override] public function callCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::callCodeUnitsThat($predicate)); }
+    #[\Override] public function onlyCallCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyCallCodeUnitsThat($predicate)); }
+    #[\Override] public function onlyAccessMembersThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyAccessMembersThat($predicate)); }
+
+    #[\Override]
+    public function onlyBeAccessed(): OnlyBeAccessedClause
+    {
+        return new OnlyBeAccessedClauseInternal($this);
+    }
 }
