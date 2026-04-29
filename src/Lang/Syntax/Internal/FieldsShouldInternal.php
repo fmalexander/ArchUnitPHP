@@ -234,4 +234,6 @@ final class FieldsShouldInternal implements FieldsShould, FieldsShouldConjunctio
     #[\Override] public function notBeAccessedByMethodsThat(DescribedPredicate $predicate): FieldsShouldConjunction { return $this->appendMemberCondition(ArchConditions::never(ArchConditions::beAccessedByMethodsThat($predicate))); }
     #[\Override] public function beAccessedByClassesThat(DescribedPredicate $predicate): FieldsShouldConjunction { return $this->appendMemberCondition(ArchConditions::beAccessedByClassesThatMember($predicate)); }
     #[\Override] public function onlyBeAccessedByClassesThat(DescribedPredicate $predicate): FieldsShouldConjunction { return $this->appendMemberCondition(ArchConditions::onlyBeAccessedByClassesThatMember($predicate)); }
+
+    #[\Override] public function containNumberOfElements(DescribedPredicate $predicate): FieldsShouldConjunction { return $this->append(ArchConditions::containNumberOfFields($predicate)); }
 }

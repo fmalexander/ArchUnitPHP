@@ -146,9 +146,11 @@ Stand up the domain model and the import pipeline. No DSL yet.
 - **Code-reviewer subagent**: Review the reference-extraction visitor specifically for correctness on a handful of hand-picked PHP patterns (inheritance, trait use, type-hinted parameters, `@var` resolution, dynamic method calls — confirm the last one is explicitly documented as unresolvable rather than silently wrong).
 - **Test-parity subagent (Explore)**: For each PHP class introduced in this phase, compare its PHP test file against the corresponding Java test in `../ArchUnit/archunit/src/test/java/` (e.g., `JavaClassTest.java` ↔ `PhpClassTest.php`). List: (a) Java test methods with no PHP counterpart and whether each is intentionally dropped, (b) coverage gaps in the upstream Java suite the PHP port should close, (c) PHP-specific tests required for traits/enums/unions/attributes that have no Java analogue. Output an actionable diff, not prose.
 
-### Phase B — DSL core (2 sessions)
+### Phase B — DSL core (4 sessions)
 
 Port `lang/` well enough to write non-trivial rules.
+
+> **Note:** Originally estimated as 2 sessions; revised to 4 during phase-B planning (mirroring Phase A's 2→3 revision, same root cause: the strategy-plan estimate was sketched before the full Java predicate inventory was diffed). The work surface is wider than the original list suggests — rule engine + 32 syntax-builder interfaces + ~80–100 predicate factories + ~20 conditions + config loader. Sessions 1–3 ship the rule engine + classes / members / methods / fields subjects + access-target conditions + `OnlyBeAccessedClause` flattening + `archunit.php` config loader. Session 4 is the parity sweep + Checkpoint 2 prep (multi-attribute fixture, dogfood test scaffold, `containNumberOfElements`, `EvaluationResult::filterDescriptionsMatching`, `ArchRuleDefinition::all/no/theClass/noClass`). Detailed plan in the `~/.claude/plans/` workspace.
 
 1. `ArchRule` interface, `EvaluationResult`, `ConditionEvent` / `ConditionEvents`, `FailureReport`, `ViolationHandler`.
 2. `ArchCondition` base class; `SimpleConditionEvent`; AND/OR/NOT composition.

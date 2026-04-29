@@ -173,4 +173,14 @@ interface MethodsShould
      * @param DescribedPredicate<PhpMethod> $predicate
      */
     public function notBeAccessedByMethodsThat(DescribedPredicate $predicate): MethodsShouldConjunction;
+
+    // ------------------------------------------------------------ count
+
+    /**
+     * Assert a property of the *count* of methods reaching this should-clause.
+     * Self-flags `acceptsEmptyInput()` so a count of zero is a valid outcome.
+     *
+     * @param DescribedPredicate<int> $predicate
+     */
+    public function containNumberOfElements(DescribedPredicate $predicate): MethodsShouldConjunction;
 }

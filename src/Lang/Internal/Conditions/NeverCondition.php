@@ -32,6 +32,12 @@ final class NeverCondition extends ArchCondition
     }
 
     #[\Override]
+    public function acceptsEmptyInput(): bool
+    {
+        return $this->inner->acceptsEmptyInput();
+    }
+
+    #[\Override]
     public function check(mixed $item, ConditionEvents $events): void
     {
         $captured = new ConditionEvents();

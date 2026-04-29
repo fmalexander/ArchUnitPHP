@@ -212,6 +212,7 @@ final class ClassesShouldInternal implements ClassesShould, ClassesShouldConjunc
             #[\Override] public function callCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::callCodeUnitsThat($predicate)); }
             #[\Override] public function onlyCallCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyCallCodeUnitsThat($predicate)); }
             #[\Override] public function onlyAccessMembersThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::onlyAccessMembersThat($predicate)); }
+            #[\Override] public function containNumberOfElements(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->parent->orAppend(ArchConditions::containNumberOfClasses($predicate)); }
             #[\Override]
             public function onlyBeAccessed(): OnlyBeAccessedClause
             {
@@ -306,6 +307,8 @@ final class ClassesShouldInternal implements ClassesShould, ClassesShouldConjunc
     #[\Override] public function callCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::callCodeUnitsThat($predicate)); }
     #[\Override] public function onlyCallCodeUnitsThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyCallCodeUnitsThat($predicate)); }
     #[\Override] public function onlyAccessMembersThat(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::onlyAccessMembersThat($predicate)); }
+
+    #[\Override] public function containNumberOfElements(DescribedPredicate $predicate): ClassesShouldConjunction { return $this->append(ArchConditions::containNumberOfClasses($predicate)); }
 
     #[\Override]
     public function onlyBeAccessed(): OnlyBeAccessedClause

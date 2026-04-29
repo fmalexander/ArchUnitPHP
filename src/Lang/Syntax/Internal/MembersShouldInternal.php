@@ -169,4 +169,6 @@ final class MembersShouldInternal implements MembersShould, MembersShouldConjunc
     #[\Override] public function beDeclaredIn(string|DescribedPredicate $type): MembersShouldConjunction { return $this->append(ArchConditions::fromPredicate(PhpMemberPredicates::declaredIn($type))); }
     #[\Override] public function notBeDeclaredIn(string|DescribedPredicate $type): MembersShouldConjunction { return $this->append(ArchConditions::fromPredicate(PhpMemberPredicates::declaredIn($type)->negate())); }
     #[\Override] public function beDeclaredInClassesThat(DescribedPredicate $predicate): MembersShouldConjunction { return $this->append(ArchConditions::fromPredicate(PhpMemberPredicates::declaredInClassesThat($predicate))); }
+
+    #[\Override] public function containNumberOfElements(DescribedPredicate $predicate): MembersShouldConjunction { return $this->append(ArchConditions::containNumberOfMembers($predicate)); }
 }

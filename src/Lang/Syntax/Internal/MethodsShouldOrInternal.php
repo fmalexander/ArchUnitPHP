@@ -79,4 +79,6 @@ final class MethodsShouldOrInternal implements MethodsShould
     #[\Override] public function onlyBeAccessedByClassesThat(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->parent->orAppend(MemberConditionAdapters::asMethodCondition(ArchConditions::onlyBeAccessedByClassesThatMember($predicate))); }
     #[\Override] public function beAccessedByMethodsThat(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->parent->orAppend(MemberConditionAdapters::asMethodCondition(ArchConditions::beAccessedByMethodsThat($predicate))); }
     #[\Override] public function notBeAccessedByMethodsThat(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->parent->orAppend(MemberConditionAdapters::asMethodCondition(ArchConditions::never(ArchConditions::beAccessedByMethodsThat($predicate)))); }
+
+    #[\Override] public function containNumberOfElements(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->parent->orAppend(ArchConditions::containNumberOfMethods($predicate)); }
 }

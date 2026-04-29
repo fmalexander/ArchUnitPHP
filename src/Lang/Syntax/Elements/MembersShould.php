@@ -108,4 +108,15 @@ interface MembersShould
      * @param DescribedPredicate<PhpClassLike> $predicate
      */
     public function beDeclaredInClassesThat(DescribedPredicate $predicate): MembersShouldConjunction;
+
+    // ------------------------------------------------------------ count
+
+    /**
+     * Assert a property of the *count* of members reaching this should-clause.
+     * Mirrors `MembersShould::containNumberOfElements`. Self-flags
+     * `acceptsEmptyInput()` so a count of zero is a valid outcome.
+     *
+     * @param DescribedPredicate<int> $predicate
+     */
+    public function containNumberOfElements(DescribedPredicate $predicate): MembersShouldConjunction;
 }

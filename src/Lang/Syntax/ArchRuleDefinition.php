@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace ArchUnitPhp\Lang\Syntax;
 
+use ArchUnitPhp\Lang\ClassesTransformer;
 use ArchUnitPhp\Lang\Priority;
 use ArchUnitPhp\Lang\Syntax\Elements\GivenClasses;
 use ArchUnitPhp\Lang\Syntax\Elements\GivenFields;
 use ArchUnitPhp\Lang\Syntax\Elements\GivenMembers;
 use ArchUnitPhp\Lang\Syntax\Elements\GivenMethods;
+use ArchUnitPhp\Lang\Syntax\Elements\GivenObjects;
 use ArchUnitPhp\Lang\Syntax\Internal\Creator;
 
 /**
@@ -123,5 +125,52 @@ final class ArchRuleDefinition
     public static function noConstructors(): GivenMethods
     {
         return self::priority(Priority::MEDIUM)->noConstructors();
+    }
+
+    // ------------------------------------------------------------ raw / single-class
+
+    /**
+     * Generic raw entry-point — drive a rule with a custom transformer.
+     * Mirrors `ArchRuleDefinition::all(transformer)` in Java.
+     *
+     * @template T
+     * @param ClassesTransformer<T> $transformer
+     * @return GivenObjects<T>
+     */
+    public static function all(ClassesTransformer $transformer): GivenObjects
+    {
+        return self::priority(Priority::MEDIUM)->all($transformer);
+    }
+
+    /**
+     * `all()` with the should-clause inverted. Mirrors
+     * `ArchRuleDefinition::no(transformer)` in Java.
+     *
+     * @template T
+     * @param ClassesTransformer<T> $transformer
+     * @return GivenObjects<T>
+     */
+    public static function no(ClassesTransformer $transformer): GivenObjects
+    {
+        return self::priority(Priority::MEDIUM)->no($transformer);
+    }
+
+    /**
+     * Single-class filter by FQCN. `theClass('App\\Foo')` is equivalent to
+     * `classes().that().haveFullyQualifiedName('App\\Foo')`. Mirrors
+     * `ArchRuleDefinition::theClass(String)`.
+     */
+    public static function theClass(string $fqcn): GivenClasses
+    {
+        return self::priority(Priority::MEDIUM)->theClass($fqcn);
+    }
+
+    /**
+     * `theClass()` with the should-clause inverted. Mirrors
+     * `ArchRuleDefinition::noClass(String)`.
+     */
+    public static function noClass(string $fqcn): GivenClasses
+    {
+        return self::priority(Priority::MEDIUM)->noClass($fqcn);
     }
 }

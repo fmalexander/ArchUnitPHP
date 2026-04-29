@@ -292,4 +292,15 @@ interface ClassesShould
      * accessing side and returns a `ClassesShouldConjunction`.
      */
     public function onlyBeAccessed(): OnlyBeAccessedClause;
+
+    // ------------------------------------------------------------ count
+    /**
+     * Assert a property of the *count* of input classes that reach this
+     * should-clause. The condition self-flags `acceptsEmptyInput()` so a count
+     * of zero is a valid evaluation outcome regardless of the surrounding
+     * `failOnEmptyShould` configuration.
+     *
+     * @param DescribedPredicate<int> $predicate
+     */
+    public function containNumberOfElements(DescribedPredicate $predicate): ClassesShouldConjunction;
 }

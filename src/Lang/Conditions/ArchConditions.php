@@ -20,6 +20,7 @@ use ArchUnitPhp\Lang\Internal\Conditions\ClassAccessedByMethodsCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\ClassAccessesCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\ClassAccessTargetCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\ConditionByPredicate;
+use ArchUnitPhp\Lang\Internal\Conditions\ContainNumberOfElementsCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\MemberAccessedByClassesCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\MemberAccessedByMethodsCondition;
 use ArchUnitPhp\Lang\Internal\Conditions\NeverCondition;
@@ -158,6 +159,65 @@ final class ArchConditions
     public static function never(ArchCondition $condition): ArchCondition
     {
         return new NeverCondition($condition);
+    }
+
+    /**
+     * "contain number of elements <predicate>" — the rule's input set, after
+     * the transformer + that-clause have run, must satisfy the predicate when
+     * applied to its size. Useful for "at most 7 public classes" caps and
+     * count-of-zero rules. Mirrors `ArchConditions.containNumberOfElements`.
+     *
+     * The condition self-flags `acceptsEmptyInput()`, so a count of zero is
+     * a valid evaluation outcome even when the surrounding rule has the
+     * default `failOnEmptyShould` configuration.
+     *
+     * Java has a single `containNumberOfElements` factory; PHP splits it by
+     * subject type because the count condition is item-type-agnostic and
+     * PHPStan can't bind a free `@template T` from a `DescribedPredicate<int>`
+     * input alone. Each typed factory hardcodes T at the return-type level —
+     * matches the same pattern as `accessFieldsWhere() : ArchCondition<PhpClassLike>`.
+     *
+     * @param DescribedPredicate<int> $predicate
+     * @return ArchCondition<PhpClassLike>
+     */
+    public static function containNumberOfClasses(DescribedPredicate $predicate): ArchCondition
+    {
+        /** @var ContainNumberOfElementsCondition<PhpClassLike> $cond */
+        $cond = new ContainNumberOfElementsCondition($predicate);
+        return $cond;
+    }
+
+    /**
+     * @param DescribedPredicate<int> $predicate
+     * @return ArchCondition<PhpMember>
+     */
+    public static function containNumberOfMembers(DescribedPredicate $predicate): ArchCondition
+    {
+        /** @var ContainNumberOfElementsCondition<PhpMember> $cond */
+        $cond = new ContainNumberOfElementsCondition($predicate);
+        return $cond;
+    }
+
+    /**
+     * @param DescribedPredicate<int> $predicate
+     * @return ArchCondition<PhpMethod>
+     */
+    public static function containNumberOfMethods(DescribedPredicate $predicate): ArchCondition
+    {
+        /** @var ContainNumberOfElementsCondition<PhpMethod> $cond */
+        $cond = new ContainNumberOfElementsCondition($predicate);
+        return $cond;
+    }
+
+    /**
+     * @param DescribedPredicate<int> $predicate
+     * @return ArchCondition<PhpProperty>
+     */
+    public static function containNumberOfFields(DescribedPredicate $predicate): ArchCondition
+    {
+        /** @var ContainNumberOfElementsCondition<PhpProperty> $cond */
+        $cond = new ContainNumberOfElementsCondition($predicate);
+        return $cond;
     }
 
     // ============================================================ member-level

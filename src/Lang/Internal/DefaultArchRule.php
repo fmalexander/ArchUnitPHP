@@ -62,13 +62,14 @@ final class DefaultArchRule implements ArchRule
         $this->condition->finish($events);
 
         $allowEmpty = $this->allowEmptyShould ?? \ArchUnitPhp\Lang\ArchConfiguration::get()->failOnEmptyShouldAllowance();
+        $inputWasEmpty = $list === [] && !$this->condition->acceptsEmptyInput();
 
         return new EvaluationResult(
             $this->getDescription(),
             $this->priority,
             $events,
             $allowEmpty,
-            $list === [],
+            $inputWasEmpty,
         );
     }
 

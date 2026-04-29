@@ -54,6 +54,12 @@ final class AndCondition extends ArchCondition
     }
 
     #[\Override]
+    public function acceptsEmptyInput(): bool
+    {
+        return $this->left->acceptsEmptyInput() || $this->right->acceptsEmptyInput();
+    }
+
+    #[\Override]
     public function finish(ConditionEvents $events): void
     {
         // Per-item finalization happens in check(); the global finish hooks

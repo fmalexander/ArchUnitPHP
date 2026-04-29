@@ -51,6 +51,19 @@ abstract class ArchCondition implements HasDescription
     }
 
     /**
+     * Whether this condition is meaningful when the input set is empty —
+     * defaults to `false`, in which case `DefaultArchRule` treats an empty
+     * input as the canonical "your that-clause filtered to nothing"
+     * trip-wire. Conditions that intentionally evaluate against empty
+     * inputs (e.g., `containNumberOfElements(equalTo(0))`) override this
+     * to return `true`.
+     */
+    public function acceptsEmptyInput(): bool
+    {
+        return false;
+    }
+
+    /**
      * @param ArchCondition<T> $other
      * @return ArchCondition<T>
      */

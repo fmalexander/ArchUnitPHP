@@ -161,4 +161,14 @@ interface FieldsShould
      * @param DescribedPredicate<PhpClassLike> $predicate
      */
     public function onlyBeAccessedByClassesThat(DescribedPredicate $predicate): FieldsShouldConjunction;
+
+    // ------------------------------------------------------------ count
+
+    /**
+     * Assert a property of the *count* of fields reaching this should-clause.
+     * Self-flags `acceptsEmptyInput()` so a count of zero is a valid outcome.
+     *
+     * @param DescribedPredicate<int> $predicate
+     */
+    public function containNumberOfElements(DescribedPredicate $predicate): FieldsShouldConjunction;
 }

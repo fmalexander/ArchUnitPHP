@@ -234,4 +234,6 @@ final class MethodsShouldInternal implements MethodsShould, MethodsShouldConjunc
     #[\Override] public function onlyBeAccessedByClassesThat(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->appendMemberCondition(ArchConditions::onlyBeAccessedByClassesThatMember($predicate)); }
     #[\Override] public function beAccessedByMethodsThat(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->appendMemberCondition(ArchConditions::beAccessedByMethodsThat($predicate)); }
     #[\Override] public function notBeAccessedByMethodsThat(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->appendMemberCondition(ArchConditions::never(ArchConditions::beAccessedByMethodsThat($predicate))); }
+
+    #[\Override] public function containNumberOfElements(DescribedPredicate $predicate): MethodsShouldConjunction { return $this->append(ArchConditions::containNumberOfMethods($predicate)); }
 }

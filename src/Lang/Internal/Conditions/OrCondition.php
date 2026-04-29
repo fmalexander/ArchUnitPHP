@@ -42,6 +42,12 @@ final class OrCondition extends ArchCondition
     }
 
     #[\Override]
+    public function acceptsEmptyInput(): bool
+    {
+        return $this->left->acceptsEmptyInput() || $this->right->acceptsEmptyInput();
+    }
+
+    #[\Override]
     public function check(mixed $item, ConditionEvents $events): void
     {
         $leftEvents = new ConditionEvents();

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ArchUnitPhp\Lang;
 
+use ArchUnitPhp\Lang\Internal\FilteredConditionEvent;
+
 /**
  * The outcome of running an `ArchRule` against a `PhpClasses` collection.
  * Holds the produced events, the rule description (for failure rendering),
@@ -60,5 +62,42 @@ final readonly class EvaluationResult
                 implode("\n", $event->getDescriptionLines()),
             );
         }
+    }
+
+    /**
+     * Returns a new `EvaluationResult` whose violation events have been
+     * passed through `$linePredicate`. Each violation's description lines
+     * are filtered to only those returning `true`; events left with no
+     * matching lines are dropped from the result. Mirrors
+     * `EvaluationResult::filterDescriptionsMatching` in Java — the basis for
+     * future `.archunit-ignore` integrations and for any user-side line
+     * filtering before rendering a `FailureReport`.
+     *
+     * Satisfaction events are passed through unchanged (the line filter is
+     * a violation-side concept). The result preserves the same rule
+     * description, priority, and `allowEmptyShould` decision as `$this`.
+     *
+     * @param callable(string): bool $linePredicate
+     */
+    public function filterDescriptionsMatching(callable $linePredicate): self
+    {
+        $filtered = new ConditionEvents();
+        foreach ($this->events->getEvents() as $event) {
+            if (!$event->isViolation()) {
+                $filtered->add($event);
+                continue;
+            }
+            $wrapped = new FilteredConditionEvent($event, $linePredicate);
+            if ($wrapped->isViolation()) {
+                $filtered->add($wrapped);
+            }
+        }
+        return new self(
+            $this->ruleDescription,
+            $this->priority,
+            $filtered,
+            $this->allowEmptyShould,
+            $this->inputWasEmpty,
+        );
     }
 }
