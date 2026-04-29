@@ -136,6 +136,17 @@ abstract class PhpMember implements
         return false;
     }
 
+    #[\Override]
+    final public function isMetaAnnotatedWith(string $attributeFqcn): bool
+    {
+        $registry = $this->owner->_getRegistry();
+        if ($registry === null) {
+            return false;
+        }
+        $visited = [$this->owner->fqcn => true];
+        return PhpClassLike::walkMetaAnnotations($this->attributes, $attributeFqcn, $registry, $visited);
+    }
+
     /**
      * The fully-qualified member name in the form `Owner\Class::memberName`.
      */
@@ -175,5 +186,33 @@ abstract class PhpMember implements
     protected function collectInvolvedTypes(): array
     {
         return [];
+    }
+
+    /**
+     * Access edges *to* this specific member — a filter over the owner class's
+     * `getAccessesToSelf()` keeping only accesses whose target's name matches
+     * this member's name and whose target type is appropriate for this member
+     * kind (per `acceptsAccess()`).
+     *
+     * @return list<\ArchUnitPhp\Core\Domain\Access\PhpAccess>
+     */
+    public function getAccessesToSelf(): array
+    {
+        return array_values(array_filter(
+            $this->owner->getAccessesToSelf(),
+            fn (\ArchUnitPhp\Core\Domain\Access\PhpAccess $a): bool =>
+                $a->getTarget()->getName() === $this->name && $this->acceptsAccess($a),
+        ));
+    }
+
+    /**
+     * `true` iff this member kind accepts accesses of the given access's target
+     * type. Subclasses narrow to the concrete target type they own.
+     *
+     * Default rejects everything — concrete `PhpMember` subclasses must opt in.
+     */
+    protected function acceptsAccess(\ArchUnitPhp\Core\Domain\Access\PhpAccess $access): bool
+    {
+        return false;
     }
 }

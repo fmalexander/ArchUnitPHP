@@ -174,7 +174,7 @@ final class PhpMethodTest extends TestCase
         );
 
         // Java JavaCodeUnit#getFullName ↔ PHP equivalent: "Owner::method(P1)"
-        self::assertSame('App\\Foo::process(\\App\\Service)', $method->getFullName());
+        self::assertSame('App\\Foo::process(App\\Service)', $method->getFullName());
     }
 
     public function test_throws_clause_collected(): void

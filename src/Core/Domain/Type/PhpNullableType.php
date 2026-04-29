@@ -39,6 +39,12 @@ final readonly class PhpNullableType implements PhpType
     }
 
     #[\Override]
+    public function getAllInvolvedRawTypes(): array
+    {
+        return $this->inner->getAllInvolvedRawTypes();
+    }
+
+    #[\Override]
     public function isNullable(): bool
     {
         return true;

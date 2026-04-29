@@ -64,6 +64,18 @@ final readonly class PhpUnionType implements PhpType
     }
 
     #[\Override]
+    public function getAllInvolvedRawTypes(): array
+    {
+        $result = [];
+        foreach ($this->members as $member) {
+            foreach ($member->getAllInvolvedRawTypes() as $fqcn) {
+                $result[] = $fqcn;
+            }
+        }
+        return array_values(array_unique($result));
+    }
+
+    #[\Override]
     public function isNullable(): bool
     {
         foreach ($this->members as $member) {

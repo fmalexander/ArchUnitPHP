@@ -14,22 +14,36 @@ namespace ArchUnitPhp\Core\Domain\Type;
 final readonly class PhpClassType implements PhpType
 {
     /**
-     * @param string $fqcn FQCN-shaped string (e.g. `Foo\Bar`). Not validated as
-     *   a `class-string` because the importer reads source without autoloading,
-     *   so recorded FQCNs may reference classes outside the surrounding autoload.
+     * Canonical FQCN — no leading backslash. Stored as-given but trimmed at
+     * construction so the public surface is consistent regardless of input.
      */
-    public function __construct(public string $fqcn)
+    public string $fqcn;
+
+    /**
+     * @param string $fqcn FQCN-shaped string (e.g. `Foo\Bar` or `\Foo\Bar`). Not
+     *   validated as a `class-string` because the importer reads source without
+     *   autoloading, so recorded FQCNs may reference classes outside the
+     *   surrounding autoload.
+     */
+    public function __construct(string $fqcn)
     {
+        $this->fqcn = ltrim($fqcn, '\\');
     }
 
     #[\Override]
     public function getName(): string
     {
-        return '\\' . ltrim($this->fqcn, '\\');
+        return $this->fqcn;
     }
 
     #[\Override]
     public function getErasure(): array
+    {
+        return [$this->fqcn];
+    }
+
+    #[\Override]
+    public function getAllInvolvedRawTypes(): array
     {
         return [$this->fqcn];
     }
@@ -43,6 +57,6 @@ final readonly class PhpClassType implements PhpType
     #[\Override]
     public function __toString(): string
     {
-        return $this->getName();
+        return '\\' . $this->fqcn;
     }
 }

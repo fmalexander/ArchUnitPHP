@@ -40,4 +40,12 @@ final class PhpEnumCase extends PhpMember
     {
         return $this->backingValue !== null;
     }
+
+    #[\Override]
+    protected function acceptsAccess(\ArchUnitPhp\Core\Domain\Access\PhpAccess $access): bool
+    {
+        // Enum cases are accessed syntactically as class constants
+        // (`MyEnum::CASE`), so the visitor records them with PhpConstantTarget.
+        return $access->getTarget() instanceof \ArchUnitPhp\Core\Domain\Access\Target\PhpConstantTarget;
+    }
 }

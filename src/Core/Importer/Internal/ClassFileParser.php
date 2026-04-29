@@ -11,6 +11,8 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Parses a single PHP file with nikic/php-parser and runs
@@ -34,10 +36,13 @@ final class ClassFileParser
 
     private readonly DocblockTypeExtractor $docblocks;
 
-    public function __construct()
+    private readonly LoggerInterface $logger;
+
+    public function __construct(?LoggerInterface $logger = null)
     {
         $this->parser = (new ParserFactory())->createForHostVersion();
-        $this->docblocks = new DocblockTypeExtractor();
+        $this->logger = $logger ?? new NullLogger();
+        $this->docblocks = new DocblockTypeExtractor($this->logger);
     }
 
     /**
@@ -47,11 +52,16 @@ final class ClassFileParser
     {
         $source = @file_get_contents($absolutePath);
         if ($source === false) {
+            $this->logger->warning('Could not read file: {path}', ['path' => $absolutePath]);
             return [];
         }
         try {
             $stmts = $this->parser->parse($source);
-        } catch (\Throwable) {
+        } catch (\Throwable $t) {
+            $this->logger->warning('Could not parse file {path}: {error}', [
+                'path' => $absolutePath,
+                'error' => $t->getMessage(),
+            ]);
             return [];
         }
         if ($stmts === null) {

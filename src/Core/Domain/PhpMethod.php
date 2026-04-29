@@ -189,4 +189,10 @@ final class PhpMethod extends PhpMember implements HasReturnType, HasParameterTy
         }
         return $types;
     }
+
+    #[\Override]
+    protected function acceptsAccess(\ArchUnitPhp\Core\Domain\Access\PhpAccess $access): bool
+    {
+        return $access->getTarget() instanceof \ArchUnitPhp\Core\Domain\Access\Target\PhpMethodTarget;
+    }
 }

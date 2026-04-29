@@ -23,6 +23,8 @@ use PHPStan\PhpDocParser\Parser\PhpDocParser;
 use PHPStan\PhpDocParser\Parser\TokenIterator;
 use PHPStan\PhpDocParser\Parser\TypeParser;
 use PHPStan\PhpDocParser\ParserConfig;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Wraps `phpstan/phpdoc-parser` to pull `@var` / `@param` / `@return` /
@@ -69,13 +71,16 @@ final class DocblockTypeExtractor
 
     private readonly PhpDocParser $parser;
 
-    public function __construct()
+    private readonly LoggerInterface $logger;
+
+    public function __construct(?LoggerInterface $logger = null)
     {
         $config = new ParserConfig([]);
         $this->lexer = new Lexer($config);
         $constExprParser = new ConstExprParser($config);
         $typeParser = new TypeParser($config, $constExprParser);
         $this->parser = new PhpDocParser($config, $typeParser, $constExprParser);
+        $this->logger = $logger ?? new NullLogger();
     }
 
     public function parse(?string $docComment): ?PhpDocNode
@@ -86,8 +91,13 @@ final class DocblockTypeExtractor
         try {
             $tokens = new TokenIterator($this->lexer->tokenize($docComment));
             return $this->parser->parse($tokens);
-        } catch (\Throwable) {
-            // Malformed docblock: degrade gracefully — Phase A treats it as no info.
+        } catch (\Throwable $t) {
+            // Malformed docblock: degrade gracefully — treat as no info, but
+            // log so users hunting "why isn't my rule firing?" can find it.
+            $this->logger->debug('Failed to parse docblock: {error}', [
+                'error' => $t->getMessage(),
+                'docblock' => $docComment,
+            ]);
             return null;
         }
     }

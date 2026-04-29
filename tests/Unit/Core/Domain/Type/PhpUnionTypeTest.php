@@ -27,7 +27,7 @@ final class PhpUnionTypeTest extends TestCase
     {
         $type = new PhpUnionType([new PhpClassType('Foo'), new PhpClassType('Bar')]);
 
-        self::assertSame('\\Foo|\\Bar', $type->getName());
+        self::assertSame('Foo|Bar', $type->getName());
         self::assertSame(['Foo', 'Bar'], $type->getErasure());
     }
 
@@ -35,7 +35,7 @@ final class PhpUnionTypeTest extends TestCase
     {
         $type = new PhpUnionType([new PhpClassType('Foo'), PhpPrimitiveType::NULL]);
 
-        self::assertSame('\\Foo|null', $type->getName());
+        self::assertSame('Foo|null', $type->getName());
         self::assertTrue($type->isNullable());
     }
 
@@ -73,7 +73,7 @@ final class PhpUnionTypeTest extends TestCase
         self::assertCount(2, $type->getMembers());
         self::assertInstanceOf(PhpIntersectionType::class, $type->getMembers()[0]);
         self::assertInstanceOf(PhpIntersectionType::class, $type->getMembers()[1]);
-        self::assertSame('\\Countable&\\Stringable|\\Iterator&\\Stringable', $type->getName());
+        self::assertSame('Countable&Stringable|Iterator&Stringable', $type->getName());
         // Erasure dedupes shared class members.
         self::assertSame(['Countable', 'Stringable', 'Iterator'], $type->getErasure());
     }
@@ -85,6 +85,6 @@ final class PhpUnionTypeTest extends TestCase
         $type = new PhpUnionType([$intersection, PhpPrimitiveType::NULL]);
 
         self::assertTrue($type->isNullable());
-        self::assertSame('\\Countable&\\Stringable|null', $type->getName());
+        self::assertSame('Countable&Stringable|null', $type->getName());
     }
 }

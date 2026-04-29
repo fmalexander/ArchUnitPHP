@@ -28,6 +28,12 @@ enum PhpSelfType: string implements PhpType
     }
 
     #[\Override]
+    public function getAllInvolvedRawTypes(): array
+    {
+        return [];
+    }
+
+    #[\Override]
     public function isNullable(): bool
     {
         return false;

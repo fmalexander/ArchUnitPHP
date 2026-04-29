@@ -31,16 +31,46 @@ final class PhpTypeTest extends TestCase
     public function test_class_type_carries_fqcn_and_erasure(): void
     {
         $type = new PhpClassType('Foo\\Bar');
-        self::assertSame('\\Foo\\Bar', $type->getName());
+        self::assertSame('Foo\\Bar', $type->getName());
         self::assertSame(['Foo\\Bar'], $type->getErasure());
+        self::assertSame(['Foo\\Bar'], $type->getAllInvolvedRawTypes());
+        self::assertSame('\\Foo\\Bar', (string) $type);
         self::assertFalse($type->isNullable());
     }
 
-    public function test_class_type_strips_leading_backslash(): void
+    public function test_class_type_normalizes_leading_backslash(): void
     {
+        // Constructor accepts either form; canonical FQCN drops the leading
+        // backslash. `__toString()` adds it back for source-text round-trip.
         $type = new PhpClassType('\\Foo\\Bar');
-        self::assertSame('\\Foo\\Bar', $type->getName());
-        self::assertSame(['\\Foo\\Bar'], $type->getErasure());
+        self::assertSame('Foo\\Bar', $type->getName());
+        self::assertSame(['Foo\\Bar'], $type->getErasure());
+        self::assertSame(['Foo\\Bar'], $type->getAllInvolvedRawTypes());
+        self::assertSame('\\Foo\\Bar', (string) $type);
+    }
+
+    public function test_get_all_involved_raw_types_recurses_into_composites(): void
+    {
+        $foo = new PhpClassType('App\\Foo');
+        $bar = new PhpClassType('App\\Bar');
+        $baz = new PhpClassType('App\\Baz');
+
+        $union = new PhpUnionType([$foo, $bar]);
+        self::assertSame(['App\\Foo', 'App\\Bar'], $union->getAllInvolvedRawTypes());
+
+        $intersection = new PhpIntersectionType([$foo, $bar]);
+        self::assertSame(['App\\Foo', 'App\\Bar'], $intersection->getAllInvolvedRawTypes());
+
+        $nullable = new PhpNullableType($foo);
+        self::assertSame(['App\\Foo'], $nullable->getAllInvolvedRawTypes());
+
+        // Nested: ?(Foo|Bar)
+        $nested = new PhpNullableType(new PhpUnionType([$foo, $bar]));
+        self::assertSame(['App\\Foo', 'App\\Bar'], $nested->getAllInvolvedRawTypes());
+
+        // Mixed with primitives — primitives erase to nothing.
+        $mixed = new PhpUnionType([$foo, PhpPrimitiveType::INT, $baz]);
+        self::assertSame(['App\\Foo', 'App\\Baz'], $mixed->getAllInvolvedRawTypes());
     }
 
     public function test_primitive_type_full_set(): void

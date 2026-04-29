@@ -15,6 +15,8 @@ use ArchUnitPhp\Core\Importer\Internal\ClassFileParser;
 use ArchUnitPhp\Core\Importer\Internal\ClassGraphCreator;
 use ArchUnitPhp\Core\Importer\Internal\ClassLikeConverter;
 use ArchUnitPhp\Core\Importer\Internal\ReflectionAdapter;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Roave\BetterReflection\Reflection\ReflectionClass;
 
 /**
@@ -30,14 +32,17 @@ final class ClassFileImporter
 {
     private readonly ImportOptions $options;
 
-    public function __construct(?ImportOptions $options = null)
+    private readonly LoggerInterface $logger;
+
+    public function __construct(?ImportOptions $options = null, ?LoggerInterface $logger = null)
     {
         $this->options = $options ?? new ImportOptions();
+        $this->logger = $logger ?? new NullLogger();
     }
 
     public function withImportOption(ImportOption $option): self
     {
-        return new self($this->options->with($option));
+        return new self($this->options->with($option), $this->logger);
     }
 
     public function withImportOptions(ImportOption ...$options): self
@@ -46,7 +51,17 @@ final class ClassFileImporter
         foreach ($options as $option) {
             $merged = $merged->with($option);
         }
-        return new self($merged);
+        return new self($merged, $this->logger);
+    }
+
+    /**
+     * Attach a PSR-3 logger. Diagnostics (parse failures, unreadable files,
+     * malformed docblocks) flow to this logger as `debug` / `warning` records.
+     * Default: `NullLogger` — diagnostics are silently dropped.
+     */
+    public function withLogger(LoggerInterface $logger): self
+    {
+        return new self($this->options, $logger);
     }
 
     public function importPath(string $path): PhpClasses
@@ -131,7 +146,11 @@ final class ClassFileImporter
 
         (new ClassGraphCreator($built))->createGraph();
 
-        return new PhpClasses(array_values($built));
+        $classes = new PhpClasses(array_values($built));
+        foreach ($built as $classLike) {
+            $classLike->_bindRegistry($classes);
+        }
+        return $classes;
     }
 
     /**
@@ -149,7 +168,7 @@ final class ClassFileImporter
      */
     private function bindRawAccessRecords(array $locations, array $built): void
     {
-        $parser = new ClassFileParser();
+        $parser = new ClassFileParser($this->logger);
         $ignoresDocblockTypes = $this->options->ignoresDocblockTypes();
 
         /** @var array<string, list<\ArchUnitPhp\Core\Importer\Internal\Raw\RawAccessRecord>> $byFqcn */

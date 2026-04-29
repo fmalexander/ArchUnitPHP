@@ -995,4 +995,71 @@ final class ReferenceExtractingVisitorTest extends TestCase
         self::assertSame('in-memory.php', $calls[0]->sourceCodeLocation->getFilePath());
         self::assertGreaterThan(0, $calls[0]->sourceCodeLocation->getLineNumber());
     }
+
+    // ------------------------------------------------------------ deferred-prep follow-ups
+
+    public function test_dynamic_static_method_name_is_dynamic(): void
+    {
+        // `Foo::$method()` — the receiver class is statically resolved but the
+        // method name comes from a variable, so we record an unresolved record
+        // flagged as dynamic.
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Helper;
+        class Foo {
+            public function caller(string $method): void {
+                Helper::$method();
+            }
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Foo');
+        $calls = $this->withKind($records, PhpAccessKind::METHOD_CALL);
+        $matching = array_values(array_filter($calls, static fn (RawAccessRecord $r): bool => $r->isDynamic));
+        self::assertCount(1, $matching, 'expected one dynamic-method-name record');
+        self::assertNull($matching[0]->targetName);
+    }
+
+    public function test_chained_property_fetch_past_first_hop_is_unresolved(): void
+    {
+        // `$this->a->b->m()` — first hop ($this->a) resolves via the typed
+        // property, but past that the visitor doesn't carry per-hop type
+        // inference, so the second-hop receiver is unresolved.
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        use App\Service;
+        class Foo {
+            private Service $svc;
+            public function caller(): void {
+                $this->svc->next->run();
+            }
+        }
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Foo');
+        $calls = $this->withKind($records, PhpAccessKind::METHOD_CALL);
+        $matching = array_values(array_filter($calls, static fn (RawAccessRecord $r): bool => $r->targetName === 'run'));
+        self::assertCount(1, $matching);
+        self::assertNull($matching[0]->targetOwnerFqcn);
+        self::assertTrue($matching[0]->isUnresolved());
+    }
+
+    public function test_inheritance_record_normalizes_receiver_expression(): void
+    {
+        // `extends \Foo\Bar` (with leading backslash) should record the same
+        // receiverExpression as `extends Bar` resolved through `use Foo\Bar`.
+        $source = <<<'PHP'
+        <?php
+        namespace App;
+        class Foo extends \App\Other\Base {}
+        PHP;
+
+        $records = $this->recordsOf($this->visit($source), 'App\\Foo');
+        $inheritance = $this->withKind($records, PhpAccessKind::INHERITANCE);
+        self::assertCount(1, $inheritance);
+        self::assertSame('App\\Other\\Base', $inheritance[0]->receiverExpression);
+        self::assertSame('App\\Other\\Base', $inheritance[0]->targetOwnerFqcn);
+    }
 }

@@ -113,6 +113,79 @@ final class PhpClassTest extends TestCase
         self::assertSame([], $class->getAttributesOfType('Other'));
     }
 
+    public function test_repeatable_attribute_matches_when_applied_multiple_times(): void
+    {
+        // PHP `#[Attribute(Attribute::IS_REPEATABLE)]` allows the same attribute
+        // to be applied more than once. `isAnnotatedWith` matches if any
+        // occurrence is present; `getAttributesOfType` returns all of them.
+        $first = new PhpAttribute(
+            'My\\Tag',
+            ['name' => "'a'"],
+            new SourceCodeLocation('/file.php', 1),
+        );
+        $second = new PhpAttribute(
+            'My\\Tag',
+            ['name' => "'b'"],
+            new SourceCodeLocation('/file.php', 2),
+        );
+        $class = $this->makeClass('Foo', [], [$first, $second]);
+
+        self::assertTrue($class->isAnnotatedWith('My\\Tag'));
+        self::assertSame([$first, $second], $class->getAttributesOfType('My\\Tag'));
+    }
+
+    public function test_meta_annotation_walks_attributes_of_attributes(): void
+    {
+        // `Foo` has `#[Tag]`. `Tag` (the class) is itself decorated with
+        // `#[Marker]`. Then `Foo->isMetaAnnotatedWith(Marker::class) === true`.
+        $markerLocation = new SourceCodeLocation('/Marker.php', 1);
+        $tagLocation = new SourceCodeLocation('/Tag.php', 1);
+        $fooLocation = new SourceCodeLocation('/Foo.php', 1);
+
+        $tagAttribute = new PhpAttribute('My\\Marker', [], $markerLocation);
+        $tagClass = new PhpClass('My\\Tag', [], [$tagAttribute], $tagLocation, null, null, [], []);
+        $markerClass = new PhpClass('My\\Marker', [], [], $markerLocation, null, null, [], []);
+
+        $fooAttribute = new PhpAttribute('My\\Tag', [], $tagLocation);
+        $fooClass = new PhpClass('App\\Foo', [], [$fooAttribute], $fooLocation, null, null, [], []);
+
+        $registry = new \ArchUnitPhp\Core\Domain\PhpClasses([$fooClass, $tagClass, $markerClass]);
+        $fooClass->_bindRegistry($registry);
+        $tagClass->_bindRegistry($registry);
+        $markerClass->_bindRegistry($registry);
+
+        self::assertTrue($fooClass->isMetaAnnotatedWith('My\\Marker'));
+        self::assertTrue($fooClass->isMetaAnnotatedWith('My\\Tag'));    // direct, also counts
+        self::assertFalse($fooClass->isMetaAnnotatedWith('My\\Other'));
+    }
+
+    public function test_meta_annotation_handles_cycles(): void
+    {
+        // `#[A] class B {}` and `#[B] class A {}` — the walker must not loop.
+        $a = new PhpClass('My\\A', [], [], new SourceCodeLocation('/A.php', 1), null, null, [], []);
+        $b = new PhpClass('My\\B', [], [], new SourceCodeLocation('/B.php', 1), null, null, [], []);
+
+        // Bind via reflection isn't necessary; we mutate by reconstructing.
+        $aWithB = new PhpClass('My\\A', [], [new PhpAttribute('My\\B', [], new SourceCodeLocation('/A.php', 1))], new SourceCodeLocation('/A.php', 1), null, null, [], []);
+        $bWithA = new PhpClass('My\\B', [], [new PhpAttribute('My\\A', [], new SourceCodeLocation('/B.php', 1))], new SourceCodeLocation('/B.php', 1), null, null, [], []);
+
+        $registry = new \ArchUnitPhp\Core\Domain\PhpClasses([$aWithB, $bWithA]);
+        $aWithB->_bindRegistry($registry);
+        $bWithA->_bindRegistry($registry);
+
+        self::assertTrue($aWithB->isMetaAnnotatedWith('My\\B'));   // direct
+        self::assertFalse($aWithB->isMetaAnnotatedWith('My\\Z')); // walker terminates
+    }
+
+    public function test_meta_annotation_returns_false_when_registry_unbound(): void
+    {
+        // Standalone class instance (not connected to a PhpClasses) — no walk possible.
+        $attr = new PhpAttribute('My\\Tag', [], new SourceCodeLocation('/Foo.php', 1));
+        $class = $this->makeClass('App\\Foo', [], [$attr]);
+
+        self::assertFalse($class->isMetaAnnotatedWith('My\\Marker'));
+    }
+
     public function test_inheritance_data(): void
     {
         $parent = $this->makeClass('App\\Parent');

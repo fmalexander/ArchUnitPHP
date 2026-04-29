@@ -62,6 +62,8 @@ abstract class PhpClassLike implements
 
     private bool $accessesBound = false;
 
+    private ?PhpClasses $registry = null;
+
     /**
      * @param list<PhpModifier> $modifiers
      * @param list<PhpAttribute> $attributes
@@ -137,6 +139,77 @@ abstract class PhpClassLike implements
             }
         }
         return false;
+    }
+
+    #[\Override]
+    final public function isMetaAnnotatedWith(string $attributeFqcn): bool
+    {
+        if ($this->registry === null) {
+            return false;
+        }
+        $visited = [$this->fqcn => true];
+        return self::walkMetaAnnotations($this->attributes, $attributeFqcn, $this->registry, $visited);
+    }
+
+    /**
+     * Walk attributes recursively, looking for `$target` on any attribute class
+     * (or its own attributes, transitively). `$visited` keeps cycles in check.
+     *
+     * @param list<PhpAttribute> $attributes
+     * @param array<string, true> $visited keyed on FQCN
+     * @internal
+     */
+    final public static function walkMetaAnnotations(
+        array $attributes,
+        string $target,
+        PhpClasses $registry,
+        array &$visited,
+    ): bool {
+        $target = ltrim($target, '\\');
+        foreach ($attributes as $attribute) {
+            $attributeFqcn = ltrim($attribute->fqcn, '\\');
+            if ($attributeFqcn === $target) {
+                return true;
+            }
+            if (isset($visited[$attributeFqcn])) {
+                continue;
+            }
+            $visited[$attributeFqcn] = true;
+            $attributeClass = $registry->tryGet($attributeFqcn);
+            if ($attributeClass === null) {
+                continue;
+            }
+            if (self::walkMetaAnnotations($attributeClass->getAttributes(), $target, $registry, $visited)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Bind the imported `PhpClasses` collection to this class-like so that
+     * predicates needing cross-class lookup (`isMetaAnnotatedWith`,
+     * future Phase B/D) can walk the graph. May be called at most once.
+     *
+     * @internal
+     */
+    final public function _bindRegistry(PhpClasses $registry): void
+    {
+        if ($this->registry !== null) {
+            throw new \LogicException(sprintf('Registry already bound for %s.', $this->fqcn));
+        }
+        $this->registry = $registry;
+    }
+
+    /**
+     * Cross-class registry — null when not yet bound by the importer (e.g.,
+     * during stand-alone tests that construct a `PhpClassLike` directly).
+     *
+     * @internal
+     */
+    final public function _getRegistry(): ?PhpClasses
+    {
+        return $this->registry;
     }
 
     #[\Override]

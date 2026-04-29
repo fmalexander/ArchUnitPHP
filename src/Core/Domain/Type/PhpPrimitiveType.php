@@ -39,6 +39,12 @@ enum PhpPrimitiveType: string implements PhpType
     }
 
     #[\Override]
+    public function getAllInvolvedRawTypes(): array
+    {
+        return [];
+    }
+
+    #[\Override]
     public function isNullable(): bool
     {
         return $this === self::NULL || $this === self::MIXED;

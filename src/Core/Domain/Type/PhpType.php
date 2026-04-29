@@ -25,13 +25,24 @@ interface PhpType
      * Returns FQCNs as strings (resolution to `PhpClassLike` instances happens
      * later, in the importer's second pass).
      *
-     * Strings are FQCN-shaped but not necessarily loadable: the importer parses
-     * source without autoloading, so a recorded FQCN may not exist in the
-     * surrounding application's autoload set.
+     * FQCNs are canonical — no leading backslash. The importer parses source
+     * without autoloading, so a recorded FQCN may not exist in the surrounding
+     * application's autoload set.
      *
      * @return list<string>
      */
     public function getErasure(): array;
+
+    /**
+     * Every raw FQCN involved in this type expression — same as `getErasure()`
+     * for leaves, recurses into composites. Reserved as the public-API shape;
+     * future versions of `DocblockTypeExtractor` may parse generic argument
+     * structure (`array<Foo>` → `Foo` as a child node), at which point this
+     * method's return value diverges from `getErasure()`. Today they coincide.
+     *
+     * @return list<string>
+     */
+    public function getAllInvolvedRawTypes(): array;
 
     /**
      * `true` if `null` is a valid value for this type — a nullable wrapper, or

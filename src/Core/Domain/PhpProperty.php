@@ -108,4 +108,10 @@ final class PhpProperty extends PhpMember implements HasType
     {
         return [$this->type];
     }
+
+    #[\Override]
+    protected function acceptsAccess(\ArchUnitPhp\Core\Domain\Access\PhpAccess $access): bool
+    {
+        return $access->getTarget() instanceof \ArchUnitPhp\Core\Domain\Access\Target\PhpPropertyTarget;
+    }
 }

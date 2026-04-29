@@ -123,4 +123,19 @@ final readonly class PhpParameter implements HasName, HasType, HasAnnotations, C
         }
         return false;
     }
+
+    #[\Override]
+    public function isMetaAnnotatedWith(string $attributeFqcn): bool
+    {
+        if ($this->owner === null) {
+            return false;
+        }
+        $owningClass = $this->owner->owner;
+        $registry = $owningClass->_getRegistry();
+        if ($registry === null) {
+            return false;
+        }
+        $visited = [$owningClass->fqcn => true];
+        return PhpClassLike::walkMetaAnnotations($this->attributes, $attributeFqcn, $registry, $visited);
+    }
 }

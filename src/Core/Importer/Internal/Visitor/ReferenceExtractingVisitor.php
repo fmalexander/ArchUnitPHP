@@ -1048,13 +1048,17 @@ final class ReferenceExtractingVisitor extends NodeVisitorAbstract
 
     private function emitClassLevel(PhpAccessKind $kind, string $targetFqcn, int $line): void
     {
+        $normalized = ltrim($targetFqcn, '\\');
         $this->currentRecords[] = new RawAccessRecord(
             kind: $kind,
             originFqcn: $this->context->currentClassFqcn ?? '',
             originMember: null,
-            targetOwnerFqcn: ltrim($targetFqcn, '\\'),
+            targetOwnerFqcn: $normalized,
             targetName: null,
-            receiverExpression: $targetFqcn,
+            // receiverExpression normalized to canonical FQCN form so
+            // `getDescription()` strings stay consistent regardless of whether
+            // the source wrote `\Foo\Bar` or `Bar` (resolved through `use`).
+            receiverExpression: $normalized,
             isMagic: false,
             isDynamic: false,
             isDeclaredInLambda: false,
@@ -1068,13 +1072,14 @@ final class ReferenceExtractingVisitor extends NodeVisitorAbstract
      */
     private function emitClassLevelAt(PhpAccessKind $kind, string $targetFqcn, string $originFqcn, int $line): void
     {
+        $normalized = ltrim($targetFqcn, '\\');
         $this->currentRecords[] = new RawAccessRecord(
             kind: $kind,
             originFqcn: $originFqcn,
             originMember: null,
-            targetOwnerFqcn: ltrim($targetFqcn, '\\'),
+            targetOwnerFqcn: $normalized,
             targetName: null,
-            receiverExpression: $targetFqcn,
+            receiverExpression: $normalized,
             isMagic: false,
             isDynamic: false,
             isDeclaredInLambda: false,

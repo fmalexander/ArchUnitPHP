@@ -16,7 +16,7 @@ final class PhpIntersectionTypeTest extends TestCase
     {
         $type = new PhpIntersectionType([new PhpClassType('Foo'), new PhpClassType('Stringable')]);
 
-        self::assertSame('\\Foo&\\Stringable', $type->getName());
+        self::assertSame('Foo&Stringable', $type->getName());
         self::assertSame(['Foo', 'Stringable'], $type->getErasure());
         self::assertFalse($type->isNullable());
     }
@@ -27,7 +27,7 @@ final class PhpIntersectionTypeTest extends TestCase
         $outer = new PhpIntersectionType([$inner, new PhpClassType('C')]);
 
         self::assertCount(3, $outer->getMembers());
-        self::assertSame('\\A&\\B&\\C', $outer->getName());
+        self::assertSame('A&B&C', $outer->getName());
     }
 
     public function test_single_member_intersection_is_invalid(): void

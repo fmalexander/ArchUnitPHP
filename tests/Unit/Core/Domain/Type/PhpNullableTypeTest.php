@@ -17,7 +17,7 @@ final class PhpNullableTypeTest extends TestCase
     {
         $type = new PhpNullableType(new PhpClassType('Foo'));
 
-        self::assertSame('?\\Foo', $type->getName());
+        self::assertSame('?Foo', $type->getName());
         self::assertSame(['Foo'], $type->getErasure());
         self::assertTrue($type->isNullable());
     }
@@ -27,7 +27,7 @@ final class PhpNullableTypeTest extends TestCase
         // ?Foo and Foo|null are runtime-equivalent but syntactically distinct.
         // The domain model preserves the distinction in `getName()`.
         $nullable = new PhpNullableType(new PhpClassType('Foo'));
-        self::assertSame('?\\Foo', $nullable->getName());
+        self::assertSame('?Foo', $nullable->getName());
     }
 
     public function test_double_nullable_is_invalid(): void
