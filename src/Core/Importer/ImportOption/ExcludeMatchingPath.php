@@ -10,7 +10,11 @@ use ArchUnitPhp\Core\Importer\Location;
 
 /**
  * Exclude locations whose relative path matches the given regex pattern.
+ *
+ * Usable as a class-level attribute on Phase C `ArchTestCase` subclasses:
+ * `#[ExcludeMatchingPath('#^Generated/#')]`.
  */
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 final class ExcludeMatchingPath implements ImportOption
 {
     /** @var non-empty-string */
@@ -27,5 +31,11 @@ final class ExcludeMatchingPath implements ImportOption
     public function apply(Location $location): bool
     {
         return !RegexValidator::match($this->pattern, $location->relativePath);
+    }
+
+    #[\Override]
+    public function canonicalKey(): string
+    {
+        return self::class . ':' . $this->pattern;
     }
 }

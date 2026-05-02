@@ -18,4 +18,39 @@
             <directory name="tests/Fixtures/dsl" />
         </ignoreFiles>
     </projectFiles>
+    <issueHandlers>
+        <!--
+            ArchTestCase extends PHPUnit\Framework\TestCase. Testing it
+            requires constructing TestCase subclasses (which Psalm flags as
+            calling an `@internal` constructor) and bridging the
+            internal `addToAssertionCount` and `Exception::__construct`
+            APIs. These are PHPUnit-supported public-test patterns despite
+            the `@internal` marker. Suppressed only for the Phase C
+            PHPUnit-integration test directories and the ArchTestCase
+            production class itself, not project-wide.
+        -->
+        <InternalMethod>
+            <errorLevel type="suppress">
+                <directory name="tests/Unit/PHPUnit" />
+                <directory name="tests/Integration/PHPUnit" />
+                <file name="src/PHPUnit/ArchTestCase.php" />
+            </errorLevel>
+        </InternalMethod>
+        <InternalClass>
+            <errorLevel type="suppress">
+                <file name="src/PHPUnit/ArchTestCase.php" />
+            </errorLevel>
+        </InternalClass>
+        <InvalidAttribute>
+            <!--
+                AttributeResolverTest deliberately declares two
+                non-repeatable #[AnalyzeClasses] on a fixture class to
+                drive the resolver's "fail fast with a clear message"
+                path. Suppressed only for that one file.
+            -->
+            <errorLevel type="suppress">
+                <file name="tests/Unit/PHPUnit/Internal/AttributeResolverTest.php" />
+            </errorLevel>
+        </InvalidAttribute>
+    </issueHandlers>
 </psalm>

@@ -11,14 +11,24 @@ use ArchUnitPhp\Core\Importer\Location;
 /**
  * Resolves a `composer.json`'s autoload section to a set of root directories
  * and accepts only locations under those roots.
+ *
+ * Usable as a class-level attribute on Phase C `ArchTestCase` subclasses:
+ * `#[FromComposerAutoload(__DIR__ . '/../composer.json')]`.
  */
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 final class FromComposerAutoload implements ImportOption
 {
+    private readonly string $composerJsonPath;
+
+    private readonly bool $includeDev;
+
     /** @var list<string> */
     private readonly array $directories;
 
     public function __construct(string $composerJsonPath, bool $includeDev = false)
     {
+        $this->composerJsonPath = $composerJsonPath;
+        $this->includeDev = $includeDev;
         $this->directories = ComposerAutoloadResolver::resolveDirectories($composerJsonPath, $includeDev);
     }
 
@@ -42,5 +52,13 @@ final class FromComposerAutoload implements ImportOption
             }
         }
         return false;
+    }
+
+    #[\Override]
+    public function canonicalKey(): string
+    {
+        $real = realpath($this->composerJsonPath);
+        $pathPart = $real !== false ? $real : $this->composerJsonPath;
+        return self::class . ':' . $pathPart . ':' . ($this->includeDev ? '1' : '0');
     }
 }

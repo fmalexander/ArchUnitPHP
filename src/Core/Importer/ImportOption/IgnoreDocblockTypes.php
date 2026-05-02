@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ArchUnitPhp\Core\Importer\ImportOption;
 
 use ArchUnitPhp\Core\Importer\ImportOption;
+use ArchUnitPhp\Core\Importer\Internal\OptionKeyByClass;
 use ArchUnitPhp\Core\Importer\Location;
 
 /**
@@ -12,11 +13,14 @@ use ArchUnitPhp\Core\Importer\Location;
  * importer skips parsing `@var` / `@param` / `@return` / `@throws` docblocks for
  * receiver-type resolution.
  *
- * Phase A's first-pass importer doesn't yet consume this; the access visitor
- * in Session 2 reads it via `ImportOptions::ignoresDocblockTypes()`.
+ * Usable as a class-level attribute on Phase C `ArchTestCase` subclasses:
+ * `#[IgnoreDocblockTypes]`.
  */
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 final class IgnoreDocblockTypes implements ImportOption
 {
+    use OptionKeyByClass;
+
     #[\Override]
     public function apply(Location $location): bool
     {

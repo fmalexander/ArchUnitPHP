@@ -10,7 +10,11 @@ use ArchUnitPhp\Core\Importer\Location;
 
 /**
  * Keep only locations whose relative path matches one of the given regex patterns.
+ *
+ * Usable as a class-level attribute on Phase C `ArchTestCase` subclasses:
+ * `#[OnlyIncludePath('#^Domain/#')]`.
  */
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 final class OnlyIncludePath implements ImportOption
 {
     /** @var list<non-empty-string> */
@@ -39,5 +43,17 @@ final class OnlyIncludePath implements ImportOption
             }
         }
         return false;
+    }
+
+    #[\Override]
+    public function canonicalKey(): string
+    {
+        $sorted = $this->patterns;
+        sort($sorted);
+        // Length-prefixed encoding so that pattern lists like ["#a", "b#"]
+        // and ["#a\0b#"] (which would collide under naive `implode("\0",
+        // ...)`) produce distinct keys. Each entry becomes "<bytelen>:<bytes>".
+        $parts = array_map(static fn (string $p): string => strlen($p) . ':' . $p, $sorted);
+        return self::class . ':' . implode('|', $parts);
     }
 }
