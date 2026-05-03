@@ -133,4 +133,57 @@ final class CanonicalKeyTest extends TestCase
             @rmdir($tmp);
         }
     }
+
+    public function test_from_composer_autoload_distinguishes_different_autoload_directories(): void
+    {
+        $tmp = sys_get_temp_dir() . '/' . uniqid('archunitphp-canonical-key-', true);
+        @mkdir($tmp, 0o777, true);
+        @mkdir($tmp . '/src', 0o777, true);
+        @mkdir($tmp . '/lib', 0o777, true);
+        try {
+            file_put_contents($tmp . '/composer.json', json_encode([
+                'autoload' => ['psr-4' => ['App\\' => 'src/']],
+            ], JSON_THROW_ON_ERROR));
+            $first = new FromComposerAutoload($tmp . '/composer.json');
+
+            file_put_contents($tmp . '/composer.json', json_encode([
+                'autoload' => ['psr-4' => ['App\\' => 'src/', 'Generated\\' => 'lib/']],
+            ], JSON_THROW_ON_ERROR));
+            $second = new FromComposerAutoload($tmp . '/composer.json');
+
+            self::assertNotSame(
+                $first->canonicalKey(),
+                $second->canonicalKey(),
+                'Same composer.json path with rewritten autoload section must produce a different key.',
+            );
+        } finally {
+            @unlink($tmp . '/composer.json');
+            @rmdir($tmp . '/src');
+            @rmdir($tmp . '/lib');
+            @rmdir($tmp);
+        }
+    }
+
+    public function test_from_composer_autoload_key_includes_length_prefixed_directories(): void
+    {
+        $tmp = sys_get_temp_dir() . '/' . uniqid('archunitphp-canonical-key-', true);
+        @mkdir($tmp, 0o777, true);
+        @mkdir($tmp . '/src', 0o777, true);
+        try {
+            file_put_contents($tmp . '/composer.json', json_encode([
+                'autoload' => ['psr-4' => ['App\\' => 'src/']],
+            ], JSON_THROW_ON_ERROR));
+
+            $option = new FromComposerAutoload($tmp . '/composer.json');
+            $resolvedSrc = realpath($tmp . '/src');
+            self::assertIsString($resolvedSrc);
+
+            $expectedSegment = strlen($resolvedSrc) . ':' . $resolvedSrc;
+            self::assertStringContainsString($expectedSegment, $option->canonicalKey());
+        } finally {
+            @unlink($tmp . '/composer.json');
+            @rmdir($tmp . '/src');
+            @rmdir($tmp);
+        }
+    }
 }

@@ -59,6 +59,14 @@ final class FromComposerAutoload implements ImportOption
     {
         $real = realpath($this->composerJsonPath);
         $pathPart = $real !== false ? $real : $this->composerJsonPath;
-        return self::class . ':' . $pathPart . ':' . ($this->includeDev ? '1' : '0');
+
+        $sortedDirs = $this->directories;
+        sort($sortedDirs);
+        $dirParts = array_map(static fn (string $d): string => strlen($d) . ':' . $d, $sortedDirs);
+
+        return self::class
+            . ':' . $pathPart
+            . ':' . ($this->includeDev ? '1' : '0')
+            . ':' . implode('|', $dirParts);
     }
 }

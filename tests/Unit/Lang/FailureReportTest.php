@@ -43,4 +43,17 @@ final class FailureReportTest extends TestCase
         self::assertTrue($report->isEmpty());
         self::assertStringContainsString('was satisfied', $report->toString());
     }
+
+    public function test_renders_singular_violation_count_grammatically(): void
+    {
+        $report = new FailureReport(
+            'classes should be public',
+            Priority::HIGH,
+            new FailureMessages(['Foo is not public']),
+        );
+
+        $rendered = $report->toString();
+        self::assertStringContainsString('(1 time)', $rendered);
+        self::assertStringNotContainsString('(1 times)', $rendered);
+    }
 }

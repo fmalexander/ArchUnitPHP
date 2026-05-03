@@ -39,7 +39,7 @@ final class AnyDependencyCondition extends ArchCondition
             if ($this->predicate->test($target)) {
                 $matched = true;
                 $events->add(SimpleConditionEvent::satisfied($item, sprintf(
-                    'Class <%s> depends on <%s> (%s)',
+                    'Class <%s> depends on <%s> in %s',
                     $item->getFullName(),
                     $target->getFullName(),
                     $dep->getSourceCodeLocation(),

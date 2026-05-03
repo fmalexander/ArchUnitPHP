@@ -22,7 +22,7 @@ final class FailureMessages
     public function getInformationAboutNumberOfViolations(): string
     {
         $count = count($this->lines);
-        return sprintf('(%d times)', $count);
+        return $count === 1 ? '(1 time)' : sprintf('(%d times)', $count);
     }
 
     /**

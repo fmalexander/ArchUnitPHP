@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace ArchUnitPhp\Tests\Unit\PHPUnit;
 
+use ArchUnitPhp\Core\Domain\PhpClass;
 use ArchUnitPhp\Core\Domain\PhpClasses;
+use ArchUnitPhp\Core\Domain\SourceCodeLocation;
 use ArchUnitPhp\Core\Importer\ImportOption;
 use ArchUnitPhp\Core\Importer\ImportOption\DoNotIncludeTests;
 use ArchUnitPhp\Core\Importer\ImportOption\DoNotIncludeVendor;
 use ArchUnitPhp\Core\Importer\ImportOption\OnlyIncludePath;
 use ArchUnitPhp\PHPUnit\ClassCache;
 use ArchUnitPhp\PHPUnit\Internal\CacheClassFileImporter;
+use ArchUnitPhp\PHPUnit\Internal\CacheEntry;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ClassCache::class)]
 #[CoversClass(CacheClassFileImporter::class)]
+#[CoversClass(CacheEntry::class)]
 final class ClassCacheTest extends TestCase
 {
     private ?CountingImporter $importer = null;
@@ -186,11 +190,167 @@ final class ClassCacheTest extends TestCase
         // there. Cached the same way as any other key.
         self::assertSame(1, $this->importer()->count);
     }
+
+    public function test_canonicalize_keys_non_existent_path_to_existing_prefix(): void
+    {
+        // Pre- and post-creation of an intermediate directory must yield the
+        // same cache key, so a build step that materializes `src/generated/`
+        // mid-suite doesn't split into two cache entries.
+        $cache = ClassCache::shared();
+        $generatedPath = $this->tmpDir . '/src/generated';
+        self::assertFalse(is_dir($generatedPath));
+
+        $cache->getClasses([$generatedPath]);
+        self::assertSame(1, $this->importer()->count);
+
+        @mkdir($generatedPath, 0o777, true);
+        try {
+            $cache->getClasses([$generatedPath]);
+            // Same key as the pre-creation lookup — but the directory's
+            // appearance is a state change, so isStale() correctly forces a
+            // reimport. Two imports total: one for the empty pre-state, one
+            // for the new post-creation state. Both keyed identically.
+            self::assertSame(2, $this->importer()->count);
+
+            $cache->getClasses([$generatedPath]);
+            self::assertSame(2, $this->importer()->count, 'Third call after creation hits the same entry.');
+        } finally {
+            @rmdir($generatedPath);
+        }
+    }
+
+    public function test_with_importer_restores_previous_importer_on_return(): void
+    {
+        $alternate = new CountingImporter();
+        $cache = ClassCache::shared();
+
+        $cache->withImporter($alternate, function () use ($cache, $alternate): void {
+            $cache->getClasses([$this->tmpDir . '/src']);
+            self::assertSame(1, $alternate->count);
+            self::assertSame(0, $this->importer()->count);
+        });
+
+        // Distinct paths → fresh import via the original importer.
+        $cache->getClasses([$this->tmpDir . '/lib']);
+        self::assertSame(1, $this->importer()->count, 'Original importer restored after callable.');
+    }
+
+    public function test_with_importer_restores_previous_importer_on_exception(): void
+    {
+        $alternate = new CountingImporter();
+        $cache = ClassCache::shared();
+
+        try {
+            $cache->withImporter($alternate, static function (): void {
+                throw new \RuntimeException('boom');
+            });
+        } catch (\RuntimeException) {
+            // Expected. The next assertions verify the importer was restored
+            // by `withImporter()`'s `finally` despite the throw.
+        }
+
+        $cache->getClasses([$this->tmpDir . '/src']);
+        self::assertSame(1, $this->importer()->count, 'Original importer restored even on exception.');
+        self::assertSame(0, $alternate->count, 'Alternate importer never invoked.');
+    }
+
+    public function test_with_importer_returns_callable_result(): void
+    {
+        $cache = ClassCache::shared();
+        $alternate = new CountingImporter();
+
+        $sentinel = random_int(1000, 9999);
+        $result = $cache->withImporter($alternate, static fn (): int => $sentinel);
+        self::assertSame($sentinel, $result);
+    }
+
+    public function test_cache_invalidates_when_imported_file_mtime_changes(): void
+    {
+        $file = $this->tmpDir . '/src/Foo.php';
+        file_put_contents($file, "<?php\nclass Foo {}\n");
+        touch($file, time() - 100);
+
+        $this->importer()->returns = static fn (): PhpClasses => new PhpClasses([
+            new PhpClass('App\\Foo', [], [], new SourceCodeLocation($file, 1), null, null, [], []),
+        ]);
+
+        $cache = ClassCache::shared();
+        try {
+            $cache->getClasses([$this->tmpDir . '/src']);
+            self::assertSame(1, $this->importer()->count);
+
+            // Bump the file's mtime → snapshot mismatches → reimport.
+            touch($file, time() + 100);
+            $cache->getClasses([$this->tmpDir . '/src']);
+            self::assertSame(2, $this->importer()->count);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    public function test_cache_invalidates_when_directory_mtime_changes(): void
+    {
+        $cache = ClassCache::shared();
+
+        // Set the directory mtime to a known past value so we can compare deterministically.
+        touch($this->tmpDir . '/src', time() - 100);
+        $cache->getClasses([$this->tmpDir . '/src']);
+        self::assertSame(1, $this->importer()->count);
+
+        // Bump dir mtime explicitly. Simulates the OS updating the dir mtime
+        // when a file is added/removed inside it.
+        touch($this->tmpDir . '/src', time() + 100);
+        $cache->getClasses([$this->tmpDir . '/src']);
+        self::assertSame(2, $this->importer()->count);
+    }
+
+    public function test_cache_invalidates_when_imported_file_is_deleted(): void
+    {
+        $file = $this->tmpDir . '/src/Removed.php';
+        file_put_contents($file, "<?php\nclass Removed {}\n");
+
+        $this->importer()->returns = static fn (): PhpClasses => new PhpClasses([
+            new PhpClass('App\\Removed', [], [], new SourceCodeLocation($file, 1), null, null, [], []),
+        ]);
+
+        $cache = ClassCache::shared();
+        $cache->getClasses([$this->tmpDir . '/src']);
+        self::assertSame(1, $this->importer()->count);
+
+        @unlink($file);
+        $cache->getClasses([$this->tmpDir . '/src']);
+        self::assertSame(2, $this->importer()->count);
+    }
+
+    public function test_cache_returns_same_instance_when_files_unchanged(): void
+    {
+        $file = $this->tmpDir . '/src/Stable.php';
+        file_put_contents($file, "<?php\nclass Stable {}\n");
+        touch($file, time() - 100);
+        touch($this->tmpDir . '/src', time() - 100);
+
+        $this->importer()->returns = static fn (): PhpClasses => new PhpClasses([
+            new PhpClass('App\\Stable', [], [], new SourceCodeLocation($file, 1), null, null, [], []),
+        ]);
+
+        $cache = ClassCache::shared();
+        try {
+            $a = $cache->getClasses([$this->tmpDir . '/src']);
+            $b = $cache->getClasses([$this->tmpDir . '/src']);
+            self::assertSame($a, $b);
+            self::assertSame(1, $this->importer()->count);
+        } finally {
+            @unlink($file);
+        }
+    }
 }
 
 final class CountingImporter extends CacheClassFileImporter
 {
     public int $count = 0;
+
+    /** @var ?\Closure(): PhpClasses */
+    public ?\Closure $returns = null;
 
     /**
      * @param list<string>       $paths
@@ -200,6 +360,9 @@ final class CountingImporter extends CacheClassFileImporter
     public function importClasses(array $paths, array $importOptions): PhpClasses
     {
         $this->count++;
+        if ($this->returns !== null) {
+            return ($this->returns)();
+        }
         return new PhpClasses([]);
     }
 }
